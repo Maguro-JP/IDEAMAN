@@ -16,6 +16,12 @@
 きた話」を拾う。どちらも同じ抽出器に通し、同じ形の候補を出す。候補は
 人が読んで選んでから `mechanisms.yaml` に足す。
 
+ただし、規則で一文が取れなかったフィード項目だけは、LLM に短い一文へ
+圧縮させることがある（`compress_mechanism`）。長い英文の要旨は、形を
+見る規則では最初から相手にならないため。**圧縮した文も必ず同じ検品を
+通し、通らなければ捨てる。** LLM が使えない環境では圧縮は行わず、
+規則だけの従来どおりになる。
+
 守ること:
 
 - **依存を足さない。** 取得は標準ライブラリの `urllib` だけ。RSS と
@@ -235,6 +241,8 @@ class Harvest:
     candidates: list[mechanism.Mechanism] = field(default_factory=list)
     #: 抽出器を通ったが、すでに保存されていた一文の数。
     already_saved: int = 0
+    #: 規則で取れず、LLM の圧縮で候補になった一文の数。
+    compressed: int = 0
     #: 落ちた理由ごとの文の数。
     reasons: Counter[str] = field(default_factory=Counter)
     #: 取れなかった題と、その理由。
@@ -247,6 +255,11 @@ class Harvest:
             f"記事 {self.articles} / 文 {self.sentences} / 候補 {len(self.candidates)}"
             f"（保存済みで除いた一文 {self.already_saved}）",
         ]
+        if self.compressed:
+            lines.append(
+                f"うち {self.compressed} 件は、規則で取れなかった項目を LLM が"
+                "圧縮した一文（同じ検品は通してある）"
+            )
         if self.failed:
             lines.append(f"取れなかった記事 {len(self.failed)}: {self.failed[0][0]} ほか")
         if self.exhausted:
@@ -586,6 +599,97 @@ class ArxivFeed(_FeedSource):
         return parse_feed(self._get(f"{ARXIV_API}?{params}"))
 
 
+#: 圧縮を頼むときの system。形の決まりはプロンプト側に書く。
+_COMPRESS_SYSTEM = (
+    "あなたは文章を『仕組みの一文』に圧縮する係です。"
+    "言われた形に厳密に合わせて、文だけを返します。"
+)
+
+#: 圧縮の試行回数。1 回目は素で頼み、落ちたら理由を伝えて直させる。
+_COMPRESS_TRIES = 2
+
+#: 圧縮の材料にする文章の長さの上限（文字数）。要旨ならこの範囲で足りる。
+_COMPRESS_TEXT_MAX = 1500
+
+#: 文章を頼む関数の形。`llm.complete` と同じ。
+CompleteFn = Callable[..., "str | None"]
+
+
+def _compress_prompt(title: str, excerpt: str, reason: str | None) -> str:
+    """圧縮の頼み方。検品（`mechanism.reject_reason`）の形をそのまま書く。"""
+    lines = [
+        "次の文章が述べている方法・仕組みを、日本語の「仕組みの一文」にしてください。",
+        "",
+        "形の決まり:",
+        "- 20〜60字。読点（、）は2つまで",
+        "- 「〜ことで」「〜ことにより」「〜せずに」「代わりに」のような、手段と結果を結ぶ形を使う",
+        "- 操作を表す動詞（分ける、減らす、並べる、切り替える、取り除く、割り当てる、"
+        "知らせる、保つ、止める、流す、待つ、選ぶ、戻す、防ぐ など）で文を終える。"
+        "名詞や「〜である」で終わらない",
+        "- 定義や評価ではなく、何をどうしているかを書く",
+        "- 文だけを返す。前置き、引用符、説明は付けない",
+    ]
+    if reason:
+        lines += ["", f"前の文は「{reason}」で使えませんでした。その点を直してください。"]
+    lines += ["", f"題: {title}", "", excerpt]
+    return "\n".join(lines)
+
+
+def _reply_sentence(reply: str) -> str | None:
+    """LLM の返事から一文だけを取り出す。最初の行の、最初の句点まで。"""
+    for line in reply.splitlines():
+        line = line.strip().strip("「」\"' ")
+        if not line:
+            continue
+        if "。" in line:
+            line = line.split("。", 1)[0]
+        return line or None
+    return None
+
+
+def compress_mechanism(
+    title: str,
+    text: str,
+    source: str,
+    *,
+    complete: CompleteFn | None = None,
+) -> mechanism.Mechanism | None:
+    """規則で取れなかった項目を、LLM に頼んで仕組みの一文に圧縮する。
+
+    **圧縮した文も必ず `mechanism` の検品を通す。** 通らなければ捨てる
+    （1 回だけ、落ちた理由を伝えて直させる）。LLM が使えないときは
+    None を返し、採取は規則だけの従来どおりになる。
+    """
+    if complete is None:
+        from . import llm
+
+        if not llm.available():
+            return None
+        complete = llm.complete
+    excerpt = " ".join(text.split())[:_COMPRESS_TEXT_MAX]
+    if not excerpt:
+        return None
+    reason: str | None = None
+    for _ in range(_COMPRESS_TRIES):
+        reply = complete(
+            _COMPRESS_SYSTEM,
+            _compress_prompt(title, excerpt, reason),
+            max_tokens=200,
+            thinking="disabled",
+        )
+        if not reply:
+            return None
+        sentence = _reply_sentence(reply)
+        if sentence is None:
+            reason = "一文になっていない"
+            continue
+        reason = mechanism.reject_reason(sentence)
+        if reason is None:
+            found = mechanism.extract(title, f"{sentence}。", source=source, limit=1)
+            return found[0] if found else None
+    return None
+
+
 def collect_feed(
     count: int,
     *,
@@ -596,6 +700,7 @@ def collect_feed(
     per_feed: int = PER_FEED,
     limit: int = 50,
     progress: Callable[[str], None] | None = None,
+    compress: Callable[[str, str, str], mechanism.Mechanism | None] | None = None,
 ) -> Harvest:
     """フィードの項目を `count` 件読み、新しい候補を集める。
 
@@ -604,6 +709,8 @@ def collect_feed(
     """
     if count < 1:
         raise ValueError("読む項目の数は 1 以上にします")
+    if compress is None:
+        compress = compress_mechanism
     rng = rng or random.Random()
     saved = list(saved)
     known_hows = {item["how"] for item in saved}
@@ -627,7 +734,15 @@ def collect_feed(
                 continue
             seen.add(item.link)
             remember(visited_path, item.link)
+            before = len(result.candidates)
             _read(item.title, item.text, item.link, result, known_hows, limit)
+            if len(result.candidates) == before:
+                # 規則では一文が取れなかった項目だけ、LLM の圧縮を試す。
+                made = compress(item.title, item.text, item.link)
+                if made is not None and made.how not in known_hows:
+                    known_hows.add(made.how)
+                    result.candidates.append(made)
+                    result.compressed += 1
             if progress:
                 found = len(result.candidates)
                 progress(f"{result.articles}/{count} {item.title}: 候補 {found}")
