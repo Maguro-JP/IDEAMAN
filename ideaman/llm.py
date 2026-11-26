@@ -13,6 +13,11 @@ IDEAMAN はアイデアを作る基盤ツールで、特定の AI に依存し�
 
 新しい AI を足すときは、ここに `available` と `complete` を持つ
 バックエンドを 1 つ足すだけ。呼び出し側は変わらない。
+
+ローカルの実体は、自前ランナー（`runner`。GGUF を直接読み、推論
+サーバーを自前で立てる）を第一にし、無ければ Ollama 互換のサーバー
+（`local_llm`）を見る。外の道具のサーバーが無くても、自前の模型と
+実行ファイルがあればローカルで作れる。
 """
 
 from __future__ import annotations
@@ -20,7 +25,7 @@ from __future__ import annotations
 import logging
 import os
 
-from . import local_llm
+from . import local_llm, runner
 
 log = logging.getLogger(__name__)
 
@@ -113,8 +118,19 @@ def _anthropic_complete(
 def _local_complete(
     system: str, prompt: str, *, max_tokens: int, thinking: str
 ) -> str | None:
-    """手元のサーバーに 1 回だけ文章を頼む。取れなければ None。"""
+    """手元に 1 回だけ文章を頼む。自前ランナーを第一にし、無ければ
+    Ollama 互換サーバー。取れなければ None。"""
+    text = runner.LocalRunner().complete(
+        system, prompt, max_tokens=max_tokens, thinking=thinking
+    )
+    if text is not None:
+        return text
     return local_llm.LocalLLM().complete(system, prompt, max_tokens=max_tokens)
+
+
+def _local_available() -> bool:
+    """手元が使えるか。自前ランナーか、Ollama 互換サーバーのどちらか。"""
+    return runner.LocalRunner().available() or local_llm.LocalLLM().available()
 
 
 #: 名前 -> バックエンド。`complete(system, prompt, max_tokens=..., thinking=...)`
@@ -122,7 +138,7 @@ def _local_complete(
 #: 新しい AI はここに 1 行足す。
 BACKENDS: dict[str, dict] = {
     "local": {
-        "available": lambda: local_llm.LocalLLM().available(),
+        "available": _local_available,
         "complete": _local_complete,
     },
     "anthropic": {
@@ -178,4 +194,5 @@ def status() -> dict:
             if name in BACKENDS
         },
         "local": local_llm.LocalLLM().check(),
+        "runner": runner.LocalRunner().check(),
     }

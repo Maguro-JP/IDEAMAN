@@ -314,6 +314,9 @@ def cmd_llm(args: argparse.Namespace, store: Store) -> int:
     local = info["local"]
     print(f"ローカル LLM の模型: {local['model'] or '（未指定。サーバーの先頭のものを使う）'}")
     print(f"ローカル LLM の状態: {local['detail']}")
+    runner_info = info.get("runner")
+    if runner_info:
+        print(f"自前ランナーの状態: {runner_info['detail']}")
     if not llm.available():
         print("どの AI も使えないので、仕上げと選別はオフラインの型に落ちます")
         return 1
