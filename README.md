@@ -455,9 +455,23 @@ Claude に「何か良いアイデアない?」と聞くと、Claude 自身の�
 
 ## LLM 仕上げ（任意）
 
+IDEAMAN はアイデアを作る基盤ツールで、特定の AI に依存しません。
+どの AI を使うかは `IDEAMAN_LLM` で切り替えます。既定は `auto` で、
+**ローカル LLM を第一にし、動いていなければ Anthropic、無ければ
+オフラインの型に落ちます**。Anthropic は選択肢の 1 つです。新しい AI
+は窓口（`ideaman/llm.py`）に足すだけで選べるようになります。
+
 ```bash
-.venv/bin/pip install -e ".[llm]"
+# ローカル LLM を使う（Ollama を動かしておく。模型を 1 つ入れておく）
+export IDEAMAN_LLM=local
+# 場所や模型を変えるときだけ
+export IDEAMAN_LOCAL_URL=http://localhost:11434
+export IDEAMAN_LOCAL_MODEL=llama3
+
+# Claude だけを使うとき
+export IDEAMAN_LLM=anthropic
 export ANTHROPIC_API_KEY=...
+# .venv/bin/pip install -e ".[llm]" が要る
 ```
 
 有効にすると `source` が `llm` になる。無ければ `engine` のまま動き続ける。
@@ -466,6 +480,20 @@ LLM は**オプション**であって前提ではない。
 仕上がりは**そのまま採用しません**。前置き・箇条書き・思考のタグが混ざって
 いたり、元より大幅に長くなっていたら、素のテンプレート出力に戻します
 （`refiner.usable()`）。判定できないものは受け入れない側に倒しています。
+
+使えるかどうかは `ideaman llm` で確かめられます。選ばれた AI と、各
+バックエンドの状態を出します。サーバーが動いていないときは、黙って
+オフラインの型に落ちます（壊れません）。ローカル LLM は追加の依存を
+要りません（標準ライブラリだけ）。
+
+### 常駐アプリとして動かす
+
+ウェブ公開より先に、常駐ワーカーとローカルでの動きを固めています。
+`ideaman worker` が裏で考え続け、在庫を保ち、時刻が来たら配ります。
+ローカル LLM を第一にするので、手元のサーバーが動いていればそのまま
+使われ、止まっていれば Anthropic（キーがあれば）かオフラインに落ちます。
+ウェブ公開は、サーバーで LLM を動かしてアイデアを作る設計で公開する
+ものですが、予算と時間的に厳しいので今は未着手です。
 
 ## 設定
 
@@ -478,6 +506,9 @@ LLM は**オプション**であって前提ではない。
 | `IDEAMAN_SCAN_ROOT` | （未設定） | Web からディレクトリを読ませてよい場所。**未設定なら Web からは読めない** |
 | `IDEAMAN_TOKEN` | （未設定） | 設定すると Web 全体に鍵が掛かる。**公開する場所で動かすなら必須**（ASCII で） |
 | `ANTHROPIC_API_KEY` | — | あれば LLM 仕上げが有効になる |
+| `IDEAMAN_LLM` | `auto` | 使う AI。`auto` はローカル LLM を第一にし、動いていなければ Anthropic、無ければオフライン。`local` で手元のサーバーだけ、`anthropic` で Claude だけ、`off` で LLM 無し |
+| `IDEAMAN_LOCAL_URL` | `http://localhost:11434` | ローカル LLM サーバーの場所 |
+| `IDEAMAN_LOCAL_MODEL` | （未設定） | ローカル LLM の模型。未設定ならサーバーの先頭のものを使う |
 | `DISCORD_BOT_TOKEN` / `DISCORD_CHANNEL_ID` | — | Discord Bot 用 |
 
 ## API

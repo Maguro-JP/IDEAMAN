@@ -1,4 +1,5 @@
-"""外の世界の文章を取ってくる。いまは日本語版ウィキペディアだけ。
+"""外の世界の文章を取ってくる。日本語版ウィキペディアと、RSS・arXiv の
+フィード。
 
 `mechanism.py` は渡された文章から一文を抜くだけで、文章をどこから持って
 くるかを知らない。前回の採取は使い捨てのスクリプトで 1 回やっただけで、
@@ -10,12 +11,21 @@
 当たりやすい——**これは見込みで、測っていない**。採れた数は
 `docs/mechanism-wikipedia.md` に残す。
 
+フィード（RSS と arXiv）は、**新しい文章が向こうから来る**入口。
+ウィキペディアが「すでにある知」を辿るのに対し、フィードは「いま出て
+きた話」を拾う。どちらも同じ抽出器に通し、同じ形の候補を出す。候補は
+人が読んで選んでから `mechanisms.yaml` に足す。
+
 守ること:
 
-- **依存を足さない。** 取得は標準ライブラリの `urllib` だけ
-- **間隔を 1 秒より詰めない。** 相手は共有の資源で、急ぐ理由が無い
-- **見た題は二度読まない。** `data/mechanism-visited.txt` に 1 行 1 題で残す。
-  同じ記事を読み直しても、同じ候補をもう一度読まされるだけになる
+- **依存を足さない。** 取得は標準ライブラリの `urllib` だけ。RSS と
+  Atom の読み取りも標準ライブラリの `xml.etree` だけ
+- **間隔を 1 秒より詰めない。** 相手は共有の資源で、急ぐ理由が無い。
+  arXiv は 3 秒空けるよう求めているので、そちらは 3 秒にする
+- **見たものは二度読まない。** フィードは `data/feed-visited.txt` に
+  1 行 1 件で残す。題はフィードを跨いで重なるので、**題ではなく記事の
+  場所（リンク）を残す**。同じ記事を読み直しても、同じ候補をもう一度
+  読まされるだけになる
 - **候補は候補のまま出す。** 抽出器を通っても 2 割は仕組みではないので、
   ここからは `mechanisms.yaml` に書かない。人が読んで選んでから足す
 
@@ -25,6 +35,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import random
 import re
@@ -32,6 +43,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -301,7 +313,14 @@ def collect(
                     continue
                 seen.add(article.title)
                 remember(visited_path, article.title)
-            _read(article, result, known_hows, limit)
+            _read(
+                article.title,
+                article.text,
+                article_url(article.title),
+                result,
+                known_hows,
+                limit,
+            )
             if progress:
                 found = len(result.candidates)
                 progress(f"{result.articles}/{count} {article.title}: 候補 {found}")
@@ -310,17 +329,18 @@ def collect(
     return result
 
 
-def _read(article: Article, result: Harvest, known_hows: set[str], limit: int) -> None:
-    """1 記事を文に割り、通った一文のうち新しいものを候補に足す。"""
+def _read(
+    title: str, text: str, source: str, result: Harvest, known_hows: set[str], limit: int
+) -> None:
+    """1 つの文章を文に割り、通った一文のうち新しいものを候補に足す。"""
     result.articles += 1
-    pieces = mechanism.split_sentences(article.text)
+    pieces = mechanism.split_sentences(text)
     result.sentences += len(pieces)
     for piece in pieces:
         reason = mechanism.reject_reason(piece)
         if reason:
             result.reasons[reason] += 1
-    source = article_url(article.title)
-    for item in mechanism.extract(article.title, article.text, source=source, limit=limit):
+    for item in mechanism.extract(title, text, source=source, limit=limit):
         if item.how in known_hows:
             result.already_saved += 1
             continue
@@ -345,3 +365,272 @@ def to_yaml(candidates: Iterable[mechanism.Mechanism]) -> str:
     if len(lines) == 1:
         lines = ["mechanisms: []"]
     return "\n".join(lines) + "\n"
+
+
+# --- フィード（RSS / arXiv） -----------------------------------------------
+# ウィキペディアが「すでにある知」を辿るのに対し、フィードは「いま出て
+# きた話」を拾う。どちらも同じ抽出器に通し、同じ形の候補を出す。
+
+
+#: arXiv の API。arXiv は取得の間隔を 3 秒空けるよう求めている。
+ARXIV_API = "https://export.arxiv.org/api/query"
+
+#: arXiv の取得の間隔（秒）。arXiv の求める 3 秒。
+ARXIV_INTERVAL = 3.0
+
+#: arXiv の API に 1 回で頼む件数の上限。
+ARXIV_MAX_RESULTS = 50
+
+#: 1 つのフィードから読む項目の上限。1 つのフィードばかり読むと、
+#: 候補がそのフィードの分野に偏る。
+PER_FEED = 20
+
+#: HTML の印。RSS の説明文は HTML が混ざるので、読む前に落とす。
+_TAG = re.compile(r"<[^>]+>")
+
+
+def _local(tag: str) -> str:
+    """名前空間の付いた要素名から、後ろの名前だけ取り出す。"""
+    return tag.rsplit("}", 1)[-1]
+
+
+def _child_text(elem: ET.Element, name: str) -> str:
+    """子要素のうち、名前が合うものの本文。無ければ空。"""
+    for child in elem:
+        if _local(child.tag) == name:
+            return (child.text or "").strip()
+    return ""
+
+
+def _link_href(elem: ET.Element) -> str:
+    """`<link>` の href。RSS は本文、Atom は属性に場所を書く。"""
+    text = _child_text(elem, "link")
+    if text:
+        return text
+    for child in elem:
+        if _local(child.tag) == "link":
+            href = child.get("href", "").strip()
+            if href:
+                return href
+    return ""
+
+
+def _plain(text: str) -> str:
+    """HTML を落として、空白を詰めた読み物にする。"""
+    return re.sub(r"\s+", " ", html.unescape(_TAG.sub("", text))).strip()
+
+
+@dataclass(frozen=True)
+class FeedItem:
+    """フィードの 1 項目。`title` が題、`text` が読む文章、`link` が場所。"""
+
+    title: str
+    text: str
+    link: str
+
+
+class _FeedSource:
+    """1 つのフィード元。取得の間隔と 429 の扱いはウィキペディアと同じ型。
+
+    `fetch` `sleep` `clock` を差し替えると、ネットワークにも時計にも
+    触らずに動く。
+    """
+
+    def __init__(
+        self,
+        fetch: Fetch | None = None,
+        *,
+        interval: float = MIN_INTERVAL,
+        sleep: Callable[[float], None] | None = None,
+        clock: Callable[[], float] | None = None,
+    ) -> None:
+        if interval < MIN_INTERVAL:
+            raise ValueError(f"間隔は {MIN_INTERVAL} 秒以上にします（{interval} は短すぎる）")
+        self._fetch = fetch or fetch_url
+        self._interval = interval
+        self._sleep = sleep or time.sleep
+        self._clock = clock or time.monotonic
+        self._last: float | None = None
+
+    @property
+    def interval(self) -> float:
+        """いまの間隔（秒）。429 を受けると広がる。"""
+        return self._interval
+
+    @property
+    def name(self) -> str:
+        """失敗の報告に出す名前。"""
+        raise NotImplementedError
+
+    def _get(self, url: str) -> bytes:
+        for attempt in range(MAX_RETRIES + 1):
+            if self._last is not None:
+                wait = self._interval - (self._clock() - self._last)
+                if wait > 0:
+                    self._sleep(wait)
+            try:
+                body = self._fetch(url)
+            except urllib.error.HTTPError as exc:
+                if exc.code != 429 or attempt == MAX_RETRIES:
+                    raise
+                # 相手が言った秒数だけ待ち、以後の間隔も広げる。
+                self._interval = min(self._interval * SLOWDOWN, MAX_INTERVAL)
+                backoff = _retry_after(exc)
+            else:
+                return body
+            finally:
+                # 失敗した取得も 1 回と数える。失敗のあとに間を空けずに
+                # 叩き直すのが、一番相手に迷惑な形。
+                self._last = self._clock()
+            self._sleep(backoff)
+        raise AssertionError("ここには来ない")  # pragma: no cover
+
+    def items(self) -> list[FeedItem]:
+        """フィードの項目を、古い順ではなく来た順に返す。"""
+        raise NotImplementedError
+
+
+def _rss_items(root: ET.Element) -> list[ET.Element]:
+    """RSS 2.0 の `<item>` と Atom の `<entry>` を、どちらも拾う。"""
+    if _local(root.tag) == "feed":
+        return [e for e in root if _local(e.tag) == "entry"]
+    for child in root:
+        if _local(child.tag) == "channel":
+            return [e for e in child if _local(e.tag) == "item"]
+    return []
+
+
+def _item_text(elem: ET.Element) -> str:
+    """項目の読む文章。RSS は `content:encoded` を、無ければ説明文を。
+
+    Atom は要約を、無ければ内容を見る。
+    """
+    for name in ("encoded", "description", "summary", "content"):
+        text = _child_text(elem, name)
+        if text:
+            return _plain(text)
+    return ""
+
+
+def _item_link(elem: ET.Element) -> str:
+    """項目の場所。Atom は `id` が場所でもある。"""
+    return _link_href(elem) or _child_text(elem, "id")
+
+
+def parse_feed(data: bytes) -> list[FeedItem]:
+    """フィードの XML から項目を抜く。壊れた XML なら空にする。
+
+    **壊れたフィードで採取全体を止めない。** 1 つのフィードが読めなくても、
+    ほかのフィードは読む。
+    """
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        return []
+    items: list[FeedItem] = []
+    for elem in _rss_items(root):
+        title = _plain(_child_text(elem, "title"))
+        link = _item_link(elem)
+        text = _item_text(elem)
+        if not title or not link or not text:
+            continue
+        items.append(FeedItem(title=title, text=text, link=link))
+    return items
+
+
+class RssFeed(_FeedSource):
+    """1 つの RSS / Atom フィード。"""
+
+    def __init__(self, url: str, fetch: Fetch | None = None, **kwargs) -> None:
+        super().__init__(fetch, **kwargs)
+        self.url = url
+
+    @property
+    def name(self) -> str:
+        return self.url
+
+    def items(self) -> list[FeedItem]:
+        return parse_feed(self._get(self.url))
+
+
+class ArxivFeed(_FeedSource):
+    """arXiv の検索 1 件。`query` は API の検索条件（例: `cat:cs.AI`）。"""
+
+    def __init__(
+        self,
+        query: str,
+        fetch: Fetch | None = None,
+        *,
+        max_results: int = ARXIV_MAX_RESULTS,
+        **kwargs,
+    ) -> None:
+        kwargs.setdefault("interval", ARXIV_INTERVAL)
+        super().__init__(fetch, **kwargs)
+        self.query = query
+        self.max_results = max_results
+
+    @property
+    def name(self) -> str:
+        return f"arXiv:{self.query}"
+
+    def items(self) -> list[FeedItem]:
+        params = urllib.parse.urlencode(
+            {
+                "search_query": self.query,
+                "start": 0,
+                "max_results": self.max_results,
+                "sortBy": "submittedDate",
+                "sortOrder": "descending",
+            }
+        )
+        return parse_feed(self._get(f"{ARXIV_API}?{params}"))
+
+
+def collect_feed(
+    count: int,
+    *,
+    feeds: Iterable[_FeedSource],
+    saved: Iterable[dict],
+    visited_path: Path,
+    rng: random.Random | None = None,
+    per_feed: int = PER_FEED,
+    limit: int = 50,
+    progress: Callable[[str], None] | None = None,
+) -> Harvest:
+    """フィードの項目を `count` 件読み、新しい候補を集める。
+
+    `saved` は `mechanisms.yaml` の項目。`how` が「もう持っている一文」
+    になる。**ここからは何も保存しない**（見た場所を除く）。
+    """
+    if count < 1:
+        raise ValueError("読む項目の数は 1 以上にします")
+    rng = rng or random.Random()
+    saved = list(saved)
+    known_hows = {item["how"] for item in saved}
+    # 題はフィードを跨いで重なるので、見たものは場所（リンク）で残す。
+    seen = read_visited(visited_path)
+
+    result = Harvest()
+    for feed in feeds:
+        if result.articles >= count:
+            break
+        try:
+            items = feed.items()
+        except (OSError, ValueError) as exc:
+            result.failed.append((feed.name, f"フィードが読めない: {exc}"))
+            continue
+        rng.shuffle(items)
+        for item in items[:per_feed]:
+            if result.articles >= count:
+                break
+            if item.link in seen:
+                continue
+            seen.add(item.link)
+            remember(visited_path, item.link)
+            _read(item.title, item.text, item.link, result, known_hows, limit)
+            if progress:
+                found = len(result.candidates)
+                progress(f"{result.articles}/{count} {item.title}: 候補 {found}")
+    else:
+        result.exhausted = result.articles < count
+    return result

@@ -1,20 +1,20 @@
 """任意の LLM 仕上げ。
 
-組み合わせエンジンが作った種はときに硬い。`ANTHROPIC_API_KEY` があれば
-Claude に一度だけ通して自然な日本語にする。キーが無い・SDK が無い・API が
-失敗した場合はテンプレート出力をそのまま返す。**ここで例外を投げてはいけない。**
+組み合わせエンジンが作った種はときに硬い。LLM に一度だけ通して自然な
+日本語にする。どの AI を使うかは `llm` が決める（既定はローカル LLM を
+第一にし、動いていなければ Anthropic、無ければオフライン）。キーが無い・
+サーバーが動いていない・API が失敗した場合はテンプレート出力をそのまま
+返す。**ここで例外を投げてはいけない。**
 """
 
 from __future__ import annotations
 
 import logging
-import os
 
+from .. import llm
 from .combinator import IdeaSeed
 
 log = logging.getLogger(__name__)
-
-MODEL = "claude-opus-5"
 
 SYSTEM = """\
 あなたはアイデアの種を短い日本語に整える編集者です。ユーザーの質問に答える\
@@ -37,14 +37,8 @@ def _prompt(seed: IdeaSeed, text: str) -> str:
 
 
 def is_available() -> bool:
-    """LLM 仕上げが使える状態かどうか。"""
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        return False
-    try:
-        import anthropic  # noqa: F401
-    except ImportError:
-        return False
-    return True
+    """LLM 仕上げが使える状態かどうか。選ばれた AI のうち 1 つでも動いていれば。"""
+    return llm.available()
 
 
 #: 仕上がりが元の何倍までなら受け入れるか。
@@ -78,34 +72,7 @@ def refine(seed: IdeaSeed, text: str) -> tuple[str, str]:
 
     `source` は `llm`（磨いた）か `engine`（そのまま）。失敗時は必ず後者。
     """
-    if not is_available():
-        return text, "engine"
-
-    try:
-        import anthropic
-
-        client = anthropic.Anthropic()
-        response = client.messages.create(
-            model=MODEL,
-            max_tokens=512,
-            system=SYSTEM,
-            # 思考は切らない。**Claude Opus 5 で thinking を disabled にすると、
-            # `<thinking>` タグが応答に漏れることがある。** ここは返ってきた
-            # 文字列をそのままアイデア本文にするので、漏れるとそのまま表に出る。
-            # 思考を残したまま effort を下げれば、それを避けつつ費用も下がる。
-            output_config={"effort": "low"},
-            messages=[{"role": "user", "content": _prompt(seed, text)}],
-        )
-        if response.stop_reason == "refusal":
-            log.warning("refiner: モデルが応答を拒否したためテンプレート出力を使います")
-            return text, "engine"
-
-        refined = "".join(
-            block.text for block in response.content if block.type == "text"
-        ).strip()
-        if not usable(refined, text):
-            return text, "engine"
+    refined = llm.complete(SYSTEM, _prompt(seed, text))
+    if refined is not None and usable(refined, text):
         return refined, "llm"
-    except Exception:
-        log.warning("refiner: 仕上げに失敗したためテンプレート出力を使います", exc_info=True)
-        return text, "engine"
+    return text, "engine"

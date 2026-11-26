@@ -1,0 +1,181 @@
+"""LLM の窓口。どの AI を使うかはここで切り替える。
+
+IDEAMAN はアイデアを作る基盤ツールで、特定の AI に依存しない。
+仕上げ（`refiner`）も選別（`curator`）も、ここを通して AI に頼む。
+どの AI を使っても同じ形でアイデアが作れる。
+
+- `IDEAMAN_LLM` で選ぶ: `auto`（既定）/ `local` / `anthropic` / `off`
+- `auto` はローカル LLM を第一にし、動いていなければ Anthropic、
+  それも無ければオフラインの型に落ちる
+- `local` は手元のサーバーだけを見る。動いていなければオフラインに落ちる
+  （Anthropic には回さない）
+- `off` は LLM を使わない
+
+新しい AI を足すときは、ここに `available` と `complete` を持つ
+バックエンドを 1 つ足すだけ。呼び出し側は変わらない。
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+
+from . import local_llm
+
+log = logging.getLogger(__name__)
+
+#: Anthropic で使う模型。
+ANTHROPIC_MODEL = "claude-opus-5"
+
+#: 1 回の仕上げで頼む量の上限。
+MAX_TOKENS = 512
+
+
+def provider() -> str:
+    """使う AI。`IDEAMAN_LLM` で切り替える。
+
+    - `auto`（既定）: ローカル LLM を第一にし、動いていなければ
+      Anthropic、無ければオフライン
+    - `local`: 手元のサーバーだけ
+    - `anthropic`: Claude だけ
+    - `off`: LLM を使わない
+    - 登録したほかの AI の名前: その AI だけ
+
+    知らない値は既定と同じにする。
+    """
+    raw = os.environ.get("IDEAMAN_LLM", "auto").strip().lower()
+    if raw in ("auto", "local", "anthropic", "off"):
+        return raw
+    if raw in BACKENDS:
+        return raw
+    return "auto"
+
+
+def _order() -> list[str]:
+    """試す順番。`provider()` の値から決める。"""
+    selected = provider()
+    if selected == "off":
+        return []
+    if selected == "auto":
+        # ローカルを第一にし、動いていなければ Anthropic。
+        return ["local", "anthropic"]
+    return [selected]
+
+
+def _anthropic_available() -> bool:
+    """Anthropic が使える状態か（キーと SDK）。"""
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return False
+    try:
+        import anthropic  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def _anthropic_complete(
+    system: str, prompt: str, *, max_tokens: int, thinking: str
+) -> str | None:
+    """Claude に 1 回だけ文章を頼む。取れなければ None。"""
+    if not _anthropic_available():
+        return None
+    try:
+        import anthropic
+
+        client = anthropic.Anthropic()
+        kwargs: dict = {
+            "model": ANTHROPIC_MODEL,
+            "max_tokens": max_tokens,
+            "system": system,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        if thinking == "disabled":
+            kwargs["thinking"] = {"type": "disabled"}
+        else:
+            # 思考は切らない。**thinking を disabled にすると、
+            # `<thinking>` タグが応答に漏れることがある。** ここは返ってきた
+            # 文字列をそのままアイデア本文にするので、漏れるとそのまま表に出る。
+            # 思考を残したまま effort を下げれば、それを避けつつ費用も下がる。
+            kwargs["output_config"] = {"effort": "low"}
+        response = client.messages.create(**kwargs)
+        if response.stop_reason == "refusal":
+            log.warning("llm: モデルが応答を拒否した")
+            return None
+        text = "".join(
+            block.text for block in response.content if block.type == "text"
+        ).strip()
+        return text or None
+    except Exception:
+        log.warning("llm: Anthropic に頼めなかった", exc_info=True)
+        return None
+
+
+def _local_complete(
+    system: str, prompt: str, *, max_tokens: int, thinking: str
+) -> str | None:
+    """手元のサーバーに 1 回だけ文章を頼む。取れなければ None。"""
+    return local_llm.LocalLLM().complete(system, prompt, max_tokens=max_tokens)
+
+
+#: 名前 -> バックエンド。`complete(system, prompt, max_tokens=..., thinking=...)`
+#: で文章を頼み、取れなければ None を返す。`available()` で使えるかを見る。
+#: 新しい AI はここに 1 行足す。
+BACKENDS: dict[str, dict] = {
+    "local": {
+        "available": lambda: local_llm.LocalLLM().available(),
+        "complete": _local_complete,
+    },
+    "anthropic": {
+        "available": _anthropic_available,
+        "complete": _anthropic_complete,
+    },
+}
+
+
+def register(name: str, *, available, complete) -> None:
+    """新しい AI の窓口を足す。`available` は使えるかの関数、
+    `complete` は文章を頼む関数（`system, prompt, max_tokens=..., thinking=...`）。"""
+    BACKENDS[name] = {"available": available, "complete": complete}
+
+
+def available() -> bool:
+    """選ばれた AI のうち、使えるものがあるか。"""
+    return any(BACKENDS[name]["available"]() for name in _order() if name in BACKENDS)
+
+
+def complete(
+    system: str,
+    prompt: str,
+    *,
+    max_tokens: int = MAX_TOKENS,
+    thinking: str = "default",
+) -> str | None:
+    """選ばれた AI に 1 回だけ文章を頼む。取れなければ None。
+
+    `thinking` は `default`（思考を残す）か `disabled`（思考を切る）。
+    選別では番号だけが要るので切る。仕上げでは切らない（タグが漏れると
+    そのまま表に出るため）。
+    """
+    for name in _order():
+        backend = BACKENDS.get(name)
+        if backend is None:
+            continue
+        text = backend["complete"](
+            system, prompt, max_tokens=max_tokens, thinking=thinking
+        )
+        if text is not None:
+            return text
+    return None
+
+
+def status() -> dict:
+    """選ばれた AI と、各バックエンドの状態。CLI の `ideaman llm` が読む。"""
+    return {
+        "provider": provider(),
+        "backends": {
+            name: BACKENDS[name]["available"]()
+            for name in ("local", "anthropic")
+            if name in BACKENDS
+        },
+        "local": local_llm.LocalLLM().check(),
+    }
