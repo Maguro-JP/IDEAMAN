@@ -431,9 +431,11 @@ python -m ideaman.bots.discord_bot
 ### Claude から（MCP）
 
 ```bash
-pip install -e ".[mcp]"
-claude mcp add ideaman -- python -m ideaman.mcp_server
+claude mcp add ideaman -- python -m ideaman mcp
 ```
+
+追加の依存は要らない（`mcp` の SDK が入っていれば
+`python -m ideaman.mcp_server` でも同じ道具が出る）。
 
 Claude に「何か良いアイデアない?」と聞くと、Claude 自身の思考に加えて
 **IDEAMAN が溜めた考えを見に行く**。会話の中で「これ良いね」と言えば
@@ -452,6 +454,19 @@ Claude に「何か良いアイデアない?」と聞くと、Claude 自身の�
 会話の中でユーザーが取り組んでいる対象が分かったら、Claude が
 `ideaman_register_theme` でその部品名を登録しておくと、以後の
 `ideaman_receive_idea` がその課題の上に着地するようになる。
+
+### ほかの道具から（AdaptiveAIStudio、Company、AIOS）
+
+```bash
+ideaman connect      # 登録簿に自分の口を書く。相手が見つけて起こす
+ideaman export --out lexicon.json   # 語彙・文型・仕組みを JSON で書き出す
+```
+
+`connect` は、同じ作者の道具どうしが使う登録簿（`services.json`）に
+「IDEAMAN の MCP はこう起こす」を書く。Company は次の起動で相手の一覧に
+出し、AdaptiveAIStudio は設定があればそこにも足す。常駐している Web を
+使わせたいときは `--url http://127.0.0.1:8000`（`POST /mcp`）。
+どの道具でどう使うかは [docs/integration.md](docs/integration.md)。
 
 ## LLM 仕上げ（任意）
 

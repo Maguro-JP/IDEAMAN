@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 from pathlib import Path
@@ -353,6 +354,60 @@ def cmd_chain(args: argparse.Namespace, store: Store) -> int:
     return 0
 
 
+def cmd_mcp(args: argparse.Namespace, store: Store) -> int:
+    """標準入出力で MCP として話す（追加依存なし）。相手がこれを起こす。"""
+    from . import port
+
+    return port.serve_stdio(store, sys.stdin, sys.stdout)
+
+
+def cmd_connect(args: argparse.Namespace, store: Store) -> int:
+    """ほかの道具から見つけられるように、登録簿に自分の口を書く。"""
+    from . import connect
+
+    if args.remove and args.url:
+        print("--remove と --url は一緒に使えません", file=sys.stderr)
+        return 1
+    try:
+        if args.remove:
+            removed = connect.unregister()
+            removed_aas = connect.unregister_from_aas()
+            done = "消しました" if removed else "項目はありませんでした"
+            print(f"登録簿: {done}（{connect.registry_path()}）")
+            if removed_aas:
+                print(f"AdaptiveAIStudio の設定からも消しました（{connect.aas_config_path()}）")
+            return 0
+        path = connect.register(store.path, args.url)
+        aas = connect.register_with_aas(store.path, args.url)
+    except (ValueError, OSError) as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    how = f"{args.url.rstrip('/')}/mcp" if args.url else " ".join(connect.mcp_command(store.path))
+    print(f"登録簿に書きました: {path}")
+    print(f"  相手はこれで呼びます: {how}")
+    if aas:
+        print(f"AdaptiveAIStudio の設定にも書きました: {aas}")
+    else:
+        print(
+            f"AdaptiveAIStudio の設定は見つかりませんでした（{connect.aas_config_path()}）。"
+            "何もしていません"
+        )
+    return 0
+
+
+def cmd_export(args: argparse.Namespace, store: Store) -> int:
+    """語彙・文型・仕組みを JSON で書き出す（Python の無い道具が読む）。"""
+    from . import connect
+
+    text = json.dumps(connect.export_lexicon(), ensure_ascii=False, indent=2) + "\n"
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"書き出しました: {args.out}", file=sys.stderr)
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     # 共通フラグはサブコマンドの前後どちらに置いても効くようにする。
     # `ideaman worker --no-llm` と書けないのは地味に不便なので。
@@ -481,13 +536,35 @@ def build_parser() -> argparse.ArgumentParser:
     p_chain.add_argument("idea_id", type=int)
     p_chain.set_defaults(func=cmd_chain)
 
+    p_mcp = sub.add_parser(
+        "mcp", help="MCP として話す（標準入出力。ほかの道具が起こす）", parents=[common]
+    )
+    p_mcp.add_argument("--db", help="保管庫の場所（省くと IDEAMAN_DB か ./ideaman.db）")
+    p_mcp.set_defaults(func=cmd_mcp)
+
+    p_connect = sub.add_parser(
+        "connect", help="ほかの道具から見つけられるように登録する", parents=[common]
+    )
+    p_connect.add_argument(
+        "--url",
+        help="常駐している Web の場所（例: http://127.0.0.1:8000）。省くと相手が起こす形で登録する",
+    )
+    p_connect.add_argument("--remove", action="store_true", help="登録を消す")
+    p_connect.set_defaults(func=cmd_connect)
+
+    p_export = sub.add_parser(
+        "export", help="語彙・文型・仕組みを JSON で書き出す", parents=[common]
+    )
+    p_export.add_argument("--out", help="書き出す先（省くと標準出力）")
+    p_export.set_defaults(func=cmd_export)
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     _configure_logging(args.verbose)
-    store = Store()
+    store = Store(getattr(args, "db", None))
     try:
         return args.func(args, store)
     finally:

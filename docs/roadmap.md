@@ -13,6 +13,13 @@
    precision を測る（規則を作った記事とは別の記事で）
 6. 評価を採取に返す。👍 の付いた仕組みと同じ記事、同じ側面を優先して採る
 
+## ほかの道具から使う
+
+- AdaptiveAIStudio の語彙（`src/agent/idea-lexicon.ts`）を `ideaman export` の JSON から作る形にする。
+  相手のリポジトリの変更なので、IDEAMAN の側では進めない（`docs/integration.md`）
+- AIOS の受け口に、語彙を受け取る入口を作る。これも相手のリポジトリの変更
+- Windows で `ideaman connect` を動かして、登録簿と設定の置き場を確かめる
+
 ## 動かす
 
 7. 常時稼働させる。Fly.io へのデプロイは資格情報が要るので、PR で手順を示して待つ
