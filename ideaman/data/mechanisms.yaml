@@ -29,6 +29,7 @@ mechanisms:
     domains: [city, physical]
   - subject: "エレベーター"
     how: "かごドアの端部には挟まれによる事故を防ぐため、セーフティシューと呼ばれる大きな棒状の安全スイッチが取り付けられている"
+    short: "挟まれによる事故を防ぐため、かごドアの端部に棒状の安全スイッチが取り付けられている"
     source: "https://ja.wikipedia.org/wiki/エレベーター"
     aspect: 失敗したときの挙動
     domains: [city, physical]
@@ -75,6 +76,7 @@ mechanisms:
     domains: [city, rule]
   - subject: "ラウンドアバウト"
     how: "錯綜する交錯箇所を減らすことで交差点内での衝突リスクを低下させたり速度抑制による重大事故の減少を目的とする"
+    short: "交錯箇所を減らすことで、交差点内での衝突リスクを低下させる"
     source: "https://ja.wikipedia.org/wiki/ラウンドアバウト"
     aspect: 失敗したときの挙動
     domains: [city, rule]
@@ -141,6 +143,7 @@ mechanisms:
     domains: [rule, physical]
   - subject: "持ち時間"
     how: "1890年代ごろからは時計を改造したチェスクロックが考案され、対局者がボタンを押すことで外部の干渉を無くすことができた"
+    short: "対局者が時計のボタンを押すことで、外部の干渉を無くすことができた"
     source: "https://ja.wikipedia.org/wiki/持ち時間"
     aspect: 境界
     domains: [time, play]
@@ -151,6 +154,7 @@ mechanisms:
     domains: [time, physical]
   - subject: "時計"
     how: "実際の月相は、月を楕円弧状に光と影の部分に分けるが、「ムーンフェイズ」は月食と同様に円を円で隠すことで月相を表現している"
+    short: "「ムーンフェイズ」は月食と同様に円を円で隠すことで月相を表現している"
     source: "https://ja.wikipedia.org/wiki/時計"
     aspect: 見た目
     domains: [time, physical]
@@ -220,6 +224,7 @@ mechanisms:
     domains: [space, system]
   - subject: "閘門"
     how: "船の動揺を抑えるために、閘室の側面に多数分散させて閘渠の口を設けることで、水の勢いを分散させるように設計することもある"
+    short: "閘室の側面に多数分散させて閘渠の口を設けることで、水の勢いを分散させる"
     source: "https://ja.wikipedia.org/wiki/閘門"
     aspect: 入り口
     domains: [space, system]
@@ -298,6 +303,7 @@ mechanisms:
     domains: [nature, creation]
   - subject: "ビール"
     how: "麦芽の製法は種子に水と空気を与えて発芽させ、発酵過程に入る前に麦芽の成長を止めるため窯内で乾燥焙煎させる"
+    short: "発酵過程に入る前に麦芽の成長を止めるため、窯内で乾燥焙煎させる"
     source: "https://ja.wikipedia.org/wiki/ビール"
     aspect: 終わり方
     domains: [food, time]
@@ -311,6 +317,7 @@ mechanisms:
     domains: [food, time]
   - subject: "ボールペン"
     how: "ノック式はドライアップしにくいインクの配合や、ばねでボールを押し出し非筆記時に隙間を封じることでドライアップを防いでいる"
+    short: "ばねでボールを押し出し、非筆記時に隙間を封じることでドライアップを防いでいる"
     source: "https://ja.wikipedia.org/wiki/ボールペン"
     aspect: 終わり方
     domains: [daily, physical]
@@ -330,6 +337,7 @@ mechanisms:
     domains: [physical, creation]
   - subject: "ヴァイオリン"
     how: "経年の歪みを防ぐため、予め長期間天然乾燥されるが、現在では乾燥釜をつかった強制乾燥によるKW材を使用する場合も多い"
+    short: "経年の歪みを防ぐため、予め長期間天然乾燥される"
     source: "https://ja.wikipedia.org/wiki/ヴァイオリン"
     aspect: 初期状態
     domains: [creation, physical]
@@ -349,16 +357,19 @@ mechanisms:
     domains: [physical, system]
   - subject: "体温計"
     how: "実測・予測を切り替えたり、予測式としての計測終了の合図があった後も、計測を継続することで精度を向上させる機種もある"
+    short: "計測終了の合図があった後も、計測を継続することで精度を向上させる"
     source: "https://ja.wikipedia.org/wiki/体温計"
     aspect: 終わり方
     domains: [daily, information]
   - subject: "体温計"
     how: "消毒用薬剤の不足するような場所では、接触による感染症等を防ぐために5cmほど離れた場所から測定することもある"
+    short: "接触による感染症を防ぐために、5cmほど離れた場所から測定することもある"
     source: "https://ja.wikipedia.org/wiki/体温計"
     aspect: 境界
     domains: [daily, information]
   - subject: "印鑑"
     how: "個人・官職・団体の印として公私の文書に押して特有の痕跡を残すことにより、その責任や権威を証明する事に用いる"
+    short: "文書に押して特有の痕跡を残すことにより、その責任や権威を証明する"
     source: "https://ja.wikipedia.org/wiki/印鑑"
     aspect: 記録の残り方
     domains: [identity, trust]
@@ -460,6 +471,7 @@ mechanisms:
     domains: [space, system]
   - subject: "道の駅"
     how: "無料区間の高速道路/高規格道路のインターチェンジに隣接して設置することで、SA/PAの役割も同時に果たす"
+    short: "無料区間の高速道路のインターチェンジに隣接して設置することで、SA/PAの役割も果たす"
     source: "https://ja.wikipedia.org/wiki/道の駅"
     aspect: 入り口
     domains: [city, space]
@@ -485,11 +497,13 @@ mechanisms:
     domains: [nature, food]
   - subject: "鷹狩"
     how: "古代には専門職としての鷹匠が生まれるとともに、獲物の減少を防ぐため禁野という一般の出入りを制限する禁猟区が設けられた"
+    short: "獲物の減少を防ぐため、一般の出入りを制限する禁猟区が設けられた"
     source: "https://ja.wikipedia.org/wiki/鷹狩"
     aspect: 境界
     domains: [nature, rule]
   - subject: "ICカード乗車券"
     how: "不正乗車を防ぐため、自動改札機でカードの入場処理と出場処理を交互に行わなければ改札機を通過できなくしている事業者もある"
+    short: "不正乗車を防ぐため、入場処理と出場処理を交互に行わなければ改札機を通過できなくしている"
     source: "https://ja.wikipedia.org/wiki/ICカード乗車券"
     aspect: 順番
     domains: [system, rule]

@@ -422,7 +422,7 @@ def test_saved_mechanisms_have_the_fields_templates_need():
     known = {tag for item in lexicon["concepts"] for tag in item["domains"]}
     for item in saved:
         # `aspect` は付いていないものもある（付いていない一文は引かれない）。
-        assert set(item) - {"aspect"} == {"subject", "how", "source", "domains"}, item
+        assert set(item) - {"aspect", "short"} == {"subject", "how", "source", "domains"}, item
         assert item["subject"] and item["how"], item
         assert item["source"].startswith("https://ja.wikipedia.org/wiki/"), item
         assert 1 <= len(item["domains"]) <= 2, item
@@ -444,6 +444,27 @@ def test_every_saved_mechanism_still_passes_the_extractor():
     """
     for item in _saved_mechanisms():
         assert looks_like_mechanism(item["how"]), item["how"]
+
+
+def test_shortened_sentences_are_short_and_still_mechanisms():
+    """縮めた一文（`short`）も抽出器を通り、元より短く、45 字に収まること。
+
+    縮めるのは読んでやる手作業なので、**やり方の述べ方まで削ってしまう**
+    ことがある（実際、1 件は「構造の印が無い」で落ちて、縮めるのをやめた）。
+    引かれるのは `short` の方であること も確かめる。
+    """
+    from ideaman.engine.lexicon import default_lexicon
+
+    shortened = [m for m in _saved_mechanisms() if m.get("short")]
+    assert shortened, "縮めた一文が無い"
+    drawn = {t.how for t in default_lexicon().pool("mechanisms")}
+    for item in shortened:
+        short = item["short"]
+        assert looks_like_mechanism(short), short
+        assert len(short) < len(item["how"]), short
+        assert len(short) <= 45, short
+        if item.get("aspect"):
+            assert short in drawn and item["how"] not in drawn, short
 
 
 def test_saved_aspects_are_real_aspects_and_untagged_ones_are_not_drawn():
