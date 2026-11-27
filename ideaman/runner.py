@@ -321,10 +321,18 @@ def _reset_shared() -> None:
 
 
 def _strip_thinking(text: str) -> str:
-    """思考の塊が本文に混ざっていたら、それより後ろだけを返す。"""
+    """思考の塊が本文に混ざっていたら、それより後ろだけを返す。
+
+    上限で切れて `</think>` が無い思考は、本文が始まっていない。
+    塊だけを本文として返さないよう、空として扱う（呼び出し側が
+    思考を切って頼み直す判断に使う）。
+    """
+    text = text.strip()
     if "</think>" in text:
         return text.rsplit("</think>", 1)[1].strip()
-    return text.strip()
+    if text.startswith("<think>"):
+        return ""
+    return text
 
 
 class LocalRunner:
@@ -366,35 +374,12 @@ class LocalRunner:
             return None
         return _shared_server(binary, model_file)
 
-    def complete(
-        self,
-        system: str,
-        prompt: str,
-        *,
-        max_tokens: int = MAX_TOKENS,
-        thinking: str = "default",
-    ) -> str | None:
-        """1 回だけ文章を頼む。取れなければ None。
+    def _ask(self, server: RunnerServer, payload: dict) -> str | None:
+        """サーバーに 1 回頼んで、思考を取り除いた本文を返す。
 
-        `thinking="disabled"` のときは、模型の思考を切るようサーバーに
-        伝える。思考型の模型は、切らないと上限の文字数を全部思考に
-        使って本文が空になることがある。
+        応答が取れない・形がおかしいときは None。本文が空（思考だけで
+        終わった）のときは空文字列を返し、失敗と区別する。
         """
-        server = self._server_or_none()
-        if server is None or not server.ensure_started():
-            return None
-        model_file = self.model_file()
-        payload = {
-            "model": model_file.name if model_file else "ideaman",
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": prompt},
-            ],
-            "max_tokens": max_tokens,
-            "stream": False,
-        }
-        if thinking == "disabled":
-            payload["chat_template_kwargs"] = {"enable_thinking": False}
         try:
             body = self._request(
                 "POST",
@@ -413,7 +398,48 @@ class LocalRunner:
         content = message.get("content") if isinstance(message, dict) else None
         if not isinstance(content, str):
             return None
-        text = _strip_thinking(content)
+        return _strip_thinking(content)
+
+    def complete(
+        self,
+        system: str,
+        prompt: str,
+        *,
+        max_tokens: int = MAX_TOKENS,
+        thinking: str = "default",
+    ) -> str | None:
+        """1 回だけ文章を頼む。取れなければ None。
+
+        `thinking="disabled"` のときは、模型の思考を切るようサーバーに
+        伝える。思考型の模型は、切らないと上限の文字数を全部思考に
+        使って本文が空になることがある。実際、仕上げ（思考を切らない
+        呼び出し）では qwen3.5 が 512 トークン全部を思考に使い、
+        本文が空で返るのが常態化していた（finish_reason=length、
+        reasoning だけが返る）。本文が空だったら、思考を切って
+        もう一度だけ頼む。頼み直しは 1 回だけ。
+        """
+        server = self._server_or_none()
+        if server is None or not server.ensure_started():
+            return None
+        model_file = self.model_file()
+        payload = {
+            "model": model_file.name if model_file else "ideaman",
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+            "max_tokens": max_tokens,
+            "stream": False,
+        }
+        if thinking == "disabled":
+            payload["chat_template_kwargs"] = {"enable_thinking": False}
+        text = self._ask(server, payload)
+        if text == "" and thinking != "disabled":
+            log.info("本文が空だったため、思考を切って頼み直す")
+            payload["chat_template_kwargs"] = {"enable_thinking": False}
+            retry = self._ask(server, payload)
+            if retry:
+                text = retry
         return text or None
 
     def check(self) -> dict:

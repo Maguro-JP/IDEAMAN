@@ -231,6 +231,77 @@ def test_complete_disables_thinking_when_asked(tmp_path):
     assert bodies[0]["chat_template_kwargs"] == {"enable_thinking": False}
 
 
+def test_complete_retries_without_thinking_when_the_body_is_empty(tmp_path):
+    """思考型の模型は上限の文字数を全部思考に使って本文が空になることがある
+    （実機 qwen3.5: completion_tokens=512、content=''、finish_reason=length）。
+    そのまま None にすると仕上げが永遠にテンプレートへ落ちる。思考を切って
+    もう一度だけ頼む。"""
+    bodies = []
+    replies = iter([_chat_reply(""), _chat_reply("整えた文")])
+
+    def request(method, url, body, timeout):
+        bodies.append(json.loads(body))
+        return next(replies)
+
+    local = runner.LocalRunner(
+        model_file=tmp_path / "model.gguf",
+        server=FakeServer(),
+        request=request,
+    )
+    assert local.complete("system", "prompt") == "整えた文"
+    assert len(bodies) == 2
+    assert "chat_template_kwargs" not in bodies[0]
+    assert bodies[1]["chat_template_kwargs"] == {"enable_thinking": False}
+
+
+def test_complete_treats_an_unterminated_thinking_block_as_empty(tmp_path):
+    """上限で切れた思考は `</think>` が無く、本文が始まっていない。
+    思考の塊だけを本文として返してはいけない（空と同じ扱いで頼み直す）。"""
+    replies = iter([_chat_reply("<think>考え中"), _chat_reply("本文")])
+
+    def request(method, url, body, timeout):
+        return next(replies)
+
+    local = runner.LocalRunner(
+        model_file=tmp_path / "model.gguf",
+        server=FakeServer(),
+        request=request,
+    )
+    assert local.complete("system", "prompt") == "本文"
+
+
+def test_complete_gives_up_after_one_retry(tmp_path):
+    bodies = []
+
+    def request(method, url, body, timeout):
+        bodies.append(json.loads(body))
+        return _chat_reply("")
+
+    local = runner.LocalRunner(
+        model_file=tmp_path / "model.gguf",
+        server=FakeServer(),
+        request=request,
+    )
+    assert local.complete("system", "prompt") is None
+    assert len(bodies) == 2   # 頼み直しは 1 回だけ
+
+
+def test_complete_does_not_retry_when_thinking_is_already_disabled(tmp_path):
+    bodies = []
+
+    def request(method, url, body, timeout):
+        bodies.append(json.loads(body))
+        return _chat_reply("")
+
+    local = runner.LocalRunner(
+        model_file=tmp_path / "model.gguf",
+        server=FakeServer(),
+        request=request,
+    )
+    assert local.complete("system", "prompt", thinking="disabled") is None
+    assert len(bodies) == 1
+
+
 def test_check_reports_missing_binary(tmp_path, monkeypatch):
     monkeypatch.setenv("IDEAMAN_LLAMA_SERVER", str(tmp_path / "nope"))
     local = runner.LocalRunner(model_file=tmp_path / "model.gguf")
