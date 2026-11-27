@@ -8,7 +8,7 @@
 前置きや思考のタグが混ざった文章よりまだよい。
 """
 
-from ideaman.engine.refiner import MODEL, is_available, refine, usable
+from ideaman.engine.refiner import is_available, refine, usable
 
 ORIGINAL = "通知の待ち時間を半分に削る。まず15分だけ試して捨てる。"
 
@@ -51,10 +51,6 @@ def test_nothing_is_rejected():
 def test_a_short_original_still_allows_a_reasonable_rewrite():
     """元が極端に短いと、倍率だけでは狭すぎる。下限を設けてある。"""
     assert usable("通知の順番を反転させる。", "通知を反転。")
-
-
-def test_the_model_is_the_one_we_intend():
-    assert MODEL == "claude-opus-5"
 
 
 def test_without_a_key_it_returns_the_template_untouched(monkeypatch):

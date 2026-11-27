@@ -8,6 +8,8 @@
     python -m ideaman chain <id>      連鎖を辿る
     python -m ideaman mechanisms <f>  文章から「仕組みの一文」を抜く
     python -m ideaman harvest         ウィキペディアから一文の候補を採る
+    python -m ideaman feed            RSS と arXiv から一文の候補を採る
+    python -m ideaman llm             ローカル LLM が使えるか確かめる
 """
 
 from __future__ import annotations
@@ -232,6 +234,11 @@ def cmd_harvest(args: argparse.Namespace, store: Store) -> int:
         rng=random.Random(args.seed),
         progress=(lambda line: print(line, file=sys.stderr)) if args.verbose else None,
     )
+    return _emit_candidates(result, args, "記事")
+
+
+def _emit_candidates(result: sources.Harvest, args: argparse.Namespace, what: str) -> int:
+    """候補の YAML と集計を出し、1 つも読めなかったら 1 を返す。"""
     document = sources.to_yaml(result.candidates)
     if args.out:
         Path(args.out).write_text(document, encoding="utf-8")
@@ -242,9 +249,76 @@ def cmd_harvest(args: argparse.Namespace, store: Store) -> int:
         print(document, end="")
         print("\n".join(f"# {line}" for line in result.report()))
     if result.articles == 0:
-        # 1 記事も読めなかったのに 0 を返すと、候補が無かったように見える。
-        why = result.failed[0][1] if result.failed else "読んでいない記事が残っていない"
-        print(f"記事を 1 つも読めませんでした: {why}", file=sys.stderr)
+        # 1 つも読めなかったのに 0 を返すと、候補が無かったように見える。
+        why = result.failed[0][1] if result.failed else f"読んでいない{what}が残っていない"
+        print(f"{what}を 1 つも読めませんでした: {why}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_feed(args: argparse.Namespace, store: Store) -> int:
+    """RSS と arXiv から、仕組みの一文の候補を採る。
+
+    ウィキペディアの `harvest` と同じく、出すのは候補で、生成には使われ
+    ない。読んで選んだ文だけを手で `mechanisms.yaml` に足す。
+    """
+    import random
+
+    import yaml
+
+    feeds: list[sources._FeedSource] = []
+    for url in args.rss or []:
+        feeds.append(sources.RssFeed(url))
+    for query in args.arxiv or []:
+        feeds.append(sources.ArxivFeed(query))
+    if not feeds:
+        print("--rss か --arxiv が要ります", file=sys.stderr)
+        return 1
+    if args.count < 1:
+        print("--count は 1 以上にします", file=sys.stderr)
+        return 1
+    saved_path = Path(args.mechanisms) if args.mechanisms else DATA_DIR / "mechanisms.yaml"
+    if not saved_path.is_file():
+        print(f"{saved_path} が読めません（保存済みの一文がここにあります）", file=sys.stderr)
+        return 1
+    saved = (yaml.safe_load(saved_path.read_text(encoding="utf-8")) or {}).get("mechanisms") or []
+    visited = Path(args.visited) if args.visited else DATA_DIR / "feed-visited.txt"
+
+    result = sources.collect_feed(
+        args.count,
+        feeds=feeds,
+        saved=saved,
+        visited_path=visited,
+        rng=random.Random(args.seed),
+        progress=(lambda line: print(line, file=sys.stderr)) if args.verbose else None,
+    )
+    return _emit_candidates(result, args, "項目")
+
+
+def cmd_llm(args: argparse.Namespace, store: Store) -> int:
+    """LLM が使えるか確かめる。
+
+    選ばれた AI と、各バックエンドの状態を出す。ローカル LLM を第一に
+    する `auto` のままサーバーが動いていなければ、Anthropic に回る。
+    どれも使えないときは、その理由を言って 1 を返す。
+    """
+    from . import llm
+
+    info = llm.status()
+    print(f"使う AI: {info['provider']}")
+    if info["provider"] == "off":
+        print("LLM を使わない設定です。仕上げと選別はオフラインの型で行います")
+        return 0
+    for name, ok in info["backends"].items():
+        print(f"  {name}: {'使える' if ok else '使えない'}")
+    local = info["local"]
+    print(f"ローカル LLM の模型: {local['model'] or '（未指定。サーバーの先頭のものを使う）'}")
+    print(f"ローカル LLM の状態: {local['detail']}")
+    runner_info = info.get("runner")
+    if runner_info:
+        print(f"自前ランナーの状態: {runner_info['detail']}")
+    if not llm.available():
+        print("どの AI も使えないので、仕上げと選別はオフラインの型に落ちます")
         return 1
     return 0
 
@@ -337,6 +411,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_theme.add_argument("--on", action="store_true", help="再開する")
     p_theme.set_defaults(func=cmd_theme)
 
+    p_llm = sub.add_parser(
+        "llm",
+        help="ローカル LLM が使えるか確かめる（サーバーに問い合わせるだけ）",
+        parents=[common],
+    )
+    p_llm.set_defaults(func=cmd_llm)
+
     p_doc = sub.add_parser(
         "doctor", help="設定を診断する（うまく出ないと感じたら最初にこれ）",
         parents=[common],
@@ -366,6 +447,31 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_harvest.add_argument("--seed", type=int, help="題を選ぶ乱数の種（同じ並びで選び直すとき）")
     p_harvest.set_defaults(func=cmd_harvest)
+
+    p_feed = sub.add_parser(
+        "feed",
+        help="RSS と arXiv から「仕組みの一文」の候補を採る（読んで選ぶ前の段）",
+        parents=[common],
+    )
+    p_feed.add_argument(
+        "--rss", metavar="URL", action="append", help="読む RSS / Atom フィード（繰り返し可）"
+    )
+    p_feed.add_argument(
+        "--arxiv",
+        metavar="QUERY",
+        action="append",
+        help="arXiv の検索条件（例: cat:cs.AI、繰り返し可）",
+    )
+    p_feed.add_argument("--count", type=int, default=20, help="読む項目の数（既定 %(default)s）")
+    p_feed.add_argument("--out", metavar="FILE", help="候補の YAML の書き先（既定は標準出力）")
+    p_feed.add_argument(
+        "--mechanisms", metavar="FILE", help="保存済みの一文（既定は同梱の mechanisms.yaml）"
+    )
+    p_feed.add_argument(
+        "--visited", metavar="FILE", help="読んだ場所の記録（既定は同梱の feed-visited.txt）"
+    )
+    p_feed.add_argument("--seed", type=int, help="項目を選ぶ乱数の種（同じ並びで選び直すとき）")
+    p_feed.set_defaults(func=cmd_feed)
 
     p_div = sub.add_parser("diversity", help="リズムの健康度を見る", parents=[common])
     p_div.add_argument("--limit", type=int, default=500)
