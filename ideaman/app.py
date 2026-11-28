@@ -248,6 +248,23 @@ def take_idea(
     return idea.to_dict()
 
 
+@app.post("/api/think")
+def think_now(
+    drafts: int = Query(4, ge=1, le=8, description="考える案の数"),
+    store: Store = Depends(get_store),
+) -> dict:
+    """その場で考えさせて 1 つ受け取る（ローカル LLM が第一）。AI が無ければ型のまま。
+
+    `why`（根拠）と `first_step`（最初の一手）が付く。中身は MCP の
+    `ideaman_think_now` と同じ。
+    """
+    import json as _json
+
+    from . import tools
+
+    return _json.loads(tools.think_now(store, drafts))
+
+
 @app.post("/api/idea/{idea_id}/rate")
 def rate_idea(
     idea_id: int,
