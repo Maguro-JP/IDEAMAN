@@ -1,0 +1,94 @@
+"""その場で考える手順（`think.py`）。拡張機能（`extension/src/think.ts`）と同じ決まり。"""
+
+import json
+import re
+
+from ideaman import think
+from ideaman.embed import Ideaman
+
+
+class FakeLocal:
+    """小さいローカル LLM のふり。頼まれた形を見て答える。"""
+
+    def __init__(self, broken=0, pick="2"):
+        self.prompts, self.n, self.broken, self.pick = [], 0, broken, pick
+
+    def __call__(self, system, prompt):
+        self.prompts.append(prompt)
+        if "番号だけ" in prompt:
+            return self.pick
+        if "直した案" in prompt:
+            return "弱いところ: 続かない\n直した案: 通知を一日一回にまとめ、件数を件名に出す。"
+        self.n += 1
+        if self.n <= self.broken:
+            return "えーと、いい案ですね。"
+        m = re.search(r"「(.+?)」についての", prompt)
+        material = m.group(1) if m else "通知"
+        return (
+            f"案: {material}を一日一回の便にまとめ、届く時刻を選べるようにする（{self.n}）\n"
+            "根拠: 外の話でまとめて送ると解約が減った\n"
+            f"最初の一手: まず{material}の送信記録を1週間ぶん数える"
+        )
+
+
+FINDINGS = [
+    ("通知", "通知をまとめたら解約が減った話", "https://example.com/a", "まとめて送る形にした。")
+]
+
+
+def test_it_thinks_within_the_call_budget():
+    llm = FakeLocal()
+    t = think.think(llm, theme="予約", materials=["通知"], findings=FINDINGS, drafts=4, seed=1)
+    assert t.source == "thought" and "通知" in t.text
+    assert t.why and t.first_step
+    assert t.calls <= 4 + 2
+    assert any(d.rejected == "ほかの案と同じ" for d in t.drafts)
+
+
+def test_the_app_hands_over_what_the_llm_cannot_fetch():
+    llm = FakeLocal()
+    think.think(llm, theme="予約", materials=["通知"], findings=FINDINGS, drafts=2, seed=3)
+    assert any("まとめて送る形にした" in p for p in llm.prompts)
+    assert all("https://" not in p for p in llm.prompts)
+    assert all(len(p) < 1600 for p in llm.prompts)
+
+
+def test_broken_or_missing_ai_falls_back_to_the_plain_sentence():
+    t = think.think(FakeLocal(broken=99), materials=["通知"], drafts=3, seed=5)
+    assert t.source == "engine" and "{" not in t.text
+    assert all(d.rejected == "形が崩れた" for d in t.drafts)
+
+    def down(system, prompt):
+        raise RuntimeError("落ちた")
+
+    assert think.think(down, materials=["通知"], drafts=2, seed=5).source == "engine"
+
+
+def test_inspection_rules_match_the_extension():
+    assert think.inspect("通知を一日一回の便にまとめる", "x", "まず数える", "通知", []) is None
+    assert (
+        think.inspect("在庫を一日一回の便にまとめる", "x", "y", "通知", []) == "材料が入っていない"
+    )
+    assert think.inspect("通知の仕組みを改善する", "x", "y", "通知", []) == "ありきたり"
+    assert think.inspect("通知" * 50, "x", "y", "通知", []) == "長すぎる"
+    assert think.parse_expansion("案：A を変える案\n根拠: B\n最初の一手: C") == (
+        "A を変える案",
+        "B",
+        "C",
+    )
+
+
+def test_tools_in_python_get_it_through_embed_and_mcp(tmp_path):
+    llm = FakeLocal()
+    with Ideaman(tmp_path / "t.db", complete=llm) as ideaman:
+        ideaman.theme("予約", ["通知", "在庫"])
+        idea = ideaman.think(drafts=3)
+        assert idea["first_step"] and idea["thought"]
+        assert idea["about"]["theme"] == "予約"
+        ideaman.rate(idea["id"], 1)
+        # その場で渡したものは、在庫には入らない
+        assert ideaman.status()["stock"] == 0
+    with Ideaman(tmp_path / "u.db") as plain:
+        out = plain.think()
+        assert out["text"] and out["first_step"] == ""
+        assert json.dumps(out, ensure_ascii=False)

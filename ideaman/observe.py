@@ -144,7 +144,8 @@ def _read_feed(store: Store, watch: dict, fetch: Fetch | None, report: Report) -
         material = matching_material(materials, item)
         if material is None:
             continue
-        if store.add_finding(theme_id, material, title, item.link):
+        summary = re.sub(r"\s+", " ", item.text).strip()
+        if store.add_finding(theme_id, material, title, item.link, summary):
             kept += 1
             report.found.append((material, title))
 

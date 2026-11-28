@@ -14,12 +14,12 @@ import logging
 import random
 from dataclasses import replace
 
-from . import curator
+from . import curator, think
 from .engine import rhythm, templates
 from .engine.combinator import IdeaSeed, combine
 from .engine.lexicon import Lexicon, default_lexicon
 from .engine.refiner import refine
-from .store import DUPLICATE_FACTOR, Idea, Store
+from .store import DUPLICATE_FACTOR, Idea, Store, utcnow
 
 log = logging.getLogger(__name__)
 
@@ -277,6 +277,50 @@ def receive_idea(
     # 判定はしたが誰も選ばれなかった。それでも判定済みのものを返す
     # （選ばれなかった＝ kept。捨ててはいないので読める）。
     return store.mark_seen(fresh.id)
+
+
+def think_idea(
+    store: Store, complete=None, *, drafts: int | None = None
+) -> tuple[Idea, think.Thought]:
+    """その場でローカル LLM に考えさせて、1 本を保存して返す（`think.py`）。
+
+    `complete` を省くと、選ばれた AI（`llm.complete`。ローカル LLM が第一）を使う。
+    AI が無い・全部だめなときは、型のままの案を保存して返す。
+    """
+    from . import llm
+
+    if complete is None:
+        def complete(system: str, prompt: str) -> str | None:
+            return llm.complete(system, prompt, max_tokens=300, thinking="disabled")
+
+    themes = store.themes(active_only=True)
+    theme = random.choice(themes) if themes else None
+    materials = store.materials(theme.id) if theme else []
+    found = store.findings(theme.id) if theme else []
+    thought = think.think(
+        complete,
+        theme=theme.name if theme else None,
+        materials=materials,
+        findings=[(f["material"], f["title"], f["url"], f["summary"] or "") for f in found],
+        weights=store.draw_weights(),
+        drafts=drafts or think.DEFAULT_DRAFTS,
+    )
+    seed = thought.chosen.seed
+    idea = store.save(
+        seed,
+        thought.text,
+        "llm" if thought.source == "thought" else "engine",
+        theme_id=theme.id if theme else None,
+    )
+    # その場で考えて渡すものなので、在庫には入れず、渡した印を付ける。
+    store.conn.execute(
+        "UPDATE ideas SET state = 'seen', verdict = 'chosen', seen_at = ? WHERE id = ?",
+        (utcnow().isoformat(), idea.id),
+    )
+    store.conn.commit()
+    if theme and seed.slots.get("finding_url"):
+        store.use_finding(theme.id, seed.slots["finding_url"])
+    return store.get(idea.id), thought
 
 
 def prefill(store: Store, count: int = DEFAULT_STOCK, *, use_llm: bool = True) -> int:

@@ -80,6 +80,10 @@ class Ideaman:
         """溜まっている考えを 1 つ受け取る。無ければその場で考える。"""
         return self._call(tools.receive_idea, domain)
 
+    def think(self, drafts: int = 4) -> dict[str, Any]:
+        """その場で考えさせて 1 つ受け取る。組み込み先の AI（`complete`）があればそれを使う。"""
+        return self._call(tools.think_now, drafts)
+
     def rate(self, idea_id: int, score: int, note: str | None = None) -> dict[str, Any]:
         """評価を返す（1 / 0 / -1）。これで育つ。"""
         return self._call(tools.rate_idea, idea_id, score, note)

@@ -44,10 +44,11 @@ def stocked(store):
     return theme
 
 
-def test_all_seven_tools_are_registered(server):
+def test_all_tools_are_registered(server):
     names = {t.name for t in asyncio.run(server.list_tools())}
     assert names == {
         "ideaman_receive_idea",
+        "ideaman_think_now",
         "ideaman_browse_ideas",
         "ideaman_follow_chain",
         "ideaman_rate_idea",

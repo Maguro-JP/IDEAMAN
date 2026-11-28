@@ -10,7 +10,7 @@ IDEAMAN は、行き詰まったときにきっかけを渡す側です。ほか
 | `ideaman export` | 語彙・文型・仕組みの JSON | 生成の仕組みを自分の中に持っている道具 |
 | `ideaman.embed` | Python の中で部品として読む | Python の道具。自分のローカル LLM を使わせたいとき |
 
-道具は 7 つで、どの口でも同じです（中身は `ideaman/tools.py`）。
+道具は 8 つ（2026-11-29 に `ideaman_think_now` を足しました）で、どの口でも同じです（中身は `ideaman/tools.py`）。
 使う順番は、`ideaman_register_theme` でテーマと材料を教え、`ideaman_receive_idea` で
 1 つ受け取り、反応があれば `ideaman_rate_idea` で評価を返す、です。
 

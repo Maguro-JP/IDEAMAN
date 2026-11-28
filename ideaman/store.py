@@ -321,6 +321,7 @@ class Store:
             "thought_state": [
                 ("mood", "TEXT NOT NULL DEFAULT ''"),
             ],
+            "findings": [("summary", "TEXT")],
         }
         for table, columns in additions.items():
             existing = {
@@ -823,12 +824,14 @@ class Store:
         )
         self.conn.commit()
 
-    def add_finding(self, theme_id: int, material: str, title: str, url: str) -> bool:
+    def add_finding(
+        self, theme_id: int, material: str, title: str, url: str, summary: str = ""
+    ) -> bool:
         """フィードから持ち帰った話を 1 つ残す。同じ場所のものがあれば False。"""
         cur = self.conn.execute(
-            "INSERT OR IGNORE INTO findings (theme_id, material, title, url, created_at) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (theme_id, material, title, url, _now()),
+            "INSERT OR IGNORE INTO findings "
+            "(theme_id, material, title, url, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (theme_id, material, title, url, summary[:200] or None, _now()),
         )
         self.conn.commit()
         return bool(cur.rowcount)

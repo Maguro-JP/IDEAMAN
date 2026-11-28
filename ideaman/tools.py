@@ -82,6 +82,31 @@ def receive_idea(store: Store, domain: str | None = None) -> str:
     return json.dumps(_as_dict(store, idea), ensure_ascii=False, indent=2)
 
 
+def think_now(store: Store, drafts: int = 4) -> str:
+    """いま、その場で考えさせて 1 つ受け取る（ローカル LLM が第一）。
+
+    `ideaman_receive_idea` は裏で溜めた案を渡す。こちらは、テーマの材料と
+    取ってきた外の話を使って、その場でローカル LLM に「案／根拠／最初の一手」を
+    書かせ、検品して 1 本を選ぶ。時間がかかる（案の数 + 2 回 AI を呼ぶ）。
+    AI が無いときは、型のままの案を返す。
+
+    Args:
+        drafts: 考える案の数。1〜8。多いほど良い案が残りやすいが遅い。
+
+    Returns:
+        JSON 文字列。`ideaman_receive_idea` と同じ形に、`why`（根拠）、
+        `first_step`（最初の一手）、`thought`（考えた跡。捨てた理由つき）が付く。
+    """
+    idea, thought = service.think_idea(store, drafts=max(1, min(drafts, 8)))
+    out = _as_dict(store, idea)
+    out["why"] = thought.why
+    out["first_step"] = thought.first_step
+    out["thought"] = [
+        {"sketch": d.sketch, "idea": d.idea, "rejected": d.rejected} for d in thought.drafts
+    ]
+    return json.dumps(out, ensure_ascii=False, indent=2)
+
+
 def browse_ideas(store: Store, query: str | None = None, limit: int = 20) -> str:
     """これまでに生まれたアイデアを見渡す。
 
@@ -324,6 +349,7 @@ class Tool:
 
 TOOLS: tuple[Tool, ...] = (
     Tool("ideaman_receive_idea", "溜まっている考えを一つ受け取る", receive_idea, False, False),
+    Tool("ideaman_think_now", "その場で考えさせる", think_now, False, False),
     Tool("ideaman_browse_ideas", "溜まった考えを見渡す", browse_ideas, True, True),
     Tool("ideaman_follow_chain", "連鎖を辿る", follow_chain, read_only=True, idempotent=True),
     Tool("ideaman_rate_idea", "アイデアを評価する", rate_idea, read_only=False, idempotent=False),

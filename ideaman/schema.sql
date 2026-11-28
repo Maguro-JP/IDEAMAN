@@ -139,6 +139,8 @@ CREATE TABLE IF NOT EXISTS findings (
     material   TEXT    NOT NULL,
     title      TEXT    NOT NULL,
     url        TEXT    NOT NULL,
+    -- 本文の要約。ローカル LLM は外を見られないので、中身はこれで渡す。
+    summary    TEXT,
     created_at TEXT    NOT NULL,
     used_count INTEGER NOT NULL DEFAULT 0,
     UNIQUE (theme_id, url)
