@@ -193,3 +193,65 @@ test('語の拾い方: 2 回以上出た語だけ、識別子は語に分ける'
   assert.ok(words.includes('予約枠'));
   assert.ok(!words.includes('一度'));
 });
+
+const RSS = `<?xml version="1.0"?><rss><channel>
+<item><title><![CDATA[通知を一日一回にまとめたら解約が減った]]></title><link>https://example.com/a</link>
+<description>&lt;p&gt;まとめて送る形にした。&lt;/p&gt;</description></item>
+<item><title>駅ビルが来春に開業する予定です</title><link>https://example.com/b</link><description>関係の無い話。</description></item>
+<item><title>小さな店が数え方を変えた一年の記録</title><link>https://example.com/c</link><description>在庫の棚卸しを毎週にした。</description></item>
+</channel></rss>`;
+const ATOM = `<feed><entry><title>締切を前倒しにした開発チームの話</title><link href="https://example.com/d"/><summary>締切を二日早めた。</summary></entry></feed>`;
+
+test('フィードを読むのはアプリ。材料に触れる話だけを溜め、要約で判定する', async () => {
+  const fake = (async (url: string) =>
+    new Response(url.includes('atom') ? ATOM : RSS, { status: 200 })) as unknown as typeof fetch;
+  const ideas = new Ideas();
+  ideas.setTheme('予約', ['通知', '在庫', '締切']);
+  const r = await ideas.refresh(['https://example.com/rss', 'https://example.com/atom'], { fetch: fake });
+  assert.equal(r.read, 4);
+  assert.equal(r.kept, 3); // 在庫は題に無く要約にある。駅ビルは捨てる
+  assert.deepEqual(r.errors, []);
+});
+
+test('外に出られないときは何も足さず、溜めた話で案を作り続ける', async () => {
+  const ok = (async () => new Response(RSS, { status: 200 })) as unknown as typeof fetch;
+  const offline = (async () => {
+    throw new TypeError('fetch failed');
+  }) as unknown as typeof fetch;
+  const storage = new Mem();
+  const online = new Ideas({ storage });
+  online.setTheme('予約', ['通知']);
+  await online.refresh(['https://example.com/rss'], { fetch: ok });
+
+  const ideas = new Ideas({ storage });
+  const r = await ideas.refresh(['https://example.com/rss', 'http://example.com/plain'], { fetch: offline });
+  assert.equal(r.kept, 0);
+  assert.equal(r.errors.length, 2);
+  let used = 0;
+  for (let i = 0; i < 100; i++) if ((await ideas.next()).templateId === 'news_link') used++;
+  assert.ok(used > 0, '溜めた話が使われなかった');
+});
+
+test('ローカル LLM には、外の話の中身をアプリが渡す（LLM は外を見られない）', async () => {
+  const prompts: string[] = [];
+  const ideas = new Ideas({
+    complete: async (_s, p) => {
+      prompts.push(p);
+      return null;
+    },
+  });
+  ideas.setTheme('予約', ['通知']);
+  ideas.addFindings([{ title: '通知を一日一回にまとめたら解約が減った', url: 'https://example.com/a', summary: 'まとめて送る形にした。' }]);
+  for (let i = 0; i < 100 && !prompts.some((p) => p.includes('まとめて送る形にした')); i++) await ideas.next();
+  assert.ok(prompts.some((p) => p.includes('外の話の中身') && p.includes('まとめて送る形にした')));
+  assert.ok(prompts.every((p) => !p.includes('https://')), '場所は渡さない（LLM は開けない）');
+});
+
+test('RSS と Atom を読む', async () => {
+  const { parseFeed } = await import('../src/index.ts');
+  const items = parseFeed(RSS + ATOM);
+  assert.equal(items.length, 4);
+  assert.equal(items[0]?.title, '通知を一日一回にまとめたら解約が減った');
+  assert.equal(items[0]?.summary, 'まとめて送る形にした。');
+  assert.equal(items[3]?.link, 'https://example.com/d');
+});

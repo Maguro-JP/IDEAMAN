@@ -31,6 +31,8 @@ export interface Finding {
   material?: string;
   title: string;
   url?: string;
+  /** 本文の要約。材料に触れているかの判定と、ローカル LLM に渡す文脈に使う。 */
+  summary?: string;
 }
 
 /** 文章化する前の種。同じ語彙・同じ seed なら同じものになる。 */

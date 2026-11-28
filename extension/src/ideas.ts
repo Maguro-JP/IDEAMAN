@@ -16,6 +16,9 @@
  */
 import { combine, render, signature } from './combine.ts';
 import { DEFAULT_LEXICON } from './lexicon-data.ts';
+import { readFeeds } from './feeds.ts';
+import { think } from './think.ts';
+import type { Thought } from './think.ts';
 import { keywords, mentions } from './learn.ts';
 import type { About, Complete, Finding, Idea, Lexicon, Seed, StorageLike } from './types.ts';
 
@@ -167,18 +170,30 @@ export class Ideas {
       const title = cleanTitle(f.title);
       if (!title) continue;
       if (f.url && !f.url.startsWith('https://')) continue;
+      const body = `${title} ${f.summary ?? ''}`;
       const material =
         f.material && s.materials.includes(f.material)
           ? f.material
-          : s.materials.filter((m) => mentions(m, title)).sort((a, b) => b.length - a.length)[0];
+          : s.materials.filter((m) => mentions(m, body)).sort((a, b) => b.length - a.length)[0];
       if (!material) continue;
       if (s.findings.some((x) => x.title === title || (f.url && x.url === f.url))) continue;
-      s.findings.unshift({ material, title, url: f.url, used: 0 });
+      const summary = f.summary ? f.summary.slice(0, 200) : undefined;
+      s.findings.unshift({ material, title, url: f.url, summary, used: 0 });
       kept++;
     }
     s.findings = s.findings.slice(0, MAX_FINDINGS);
     this.#save(s);
     return kept;
+  }
+
+  /**
+   * フィードを読んで、材料に触れている話を溜める。**外に出るのはここだけ。**
+   * ローカル LLM は外に出ないので、最新の情報はここで取って渡す。外に出られない
+   * ときは何も足さずに終わり、溜めておいた話で案を作り続ける。
+   */
+  async refresh(feeds: readonly string[], opts: { fetch?: typeof fetch } = {}) {
+    const { findings, errors } = await readFeeds(feeds, opts);
+    return { kept: this.addFindings(findings), read: findings.length, errors };
   }
 
   /** 案を 1 本出す。何本か作って選び、AI があれば整える。 */
@@ -199,7 +214,8 @@ export class Ideas {
     const plain = render(seed, this.lexicon);
     let text = plain;
     let source: Idea['source'] = 'engine';
-    const polished = await this.#polish(seed, plain);
+    const finding = s.findings.find((f) => f.title === seed.slots.finding);
+    const polished = await this.#polish(seed, plain, finding?.summary);
     if (polished && usablePolish(polished, plain)) [text, source] = [polished.trim(), 'ai'];
 
     s.counter += 1;
@@ -226,6 +242,51 @@ export class Ideas {
       source,
       createdAt: this.#now().toISOString(),
       score: 0,
+    };
+  }
+
+  /**
+   * その場でローカル LLM に考えさせる（`think.ts`）。材料と取ってきた話を
+   * アプリが渡し、LLM は「案／根拠／最初の一手」を書き、アプリが検品して選ぶ。
+   * AI が無いとき・全部だめなときは `next()` と同じく型のまま出す。
+   */
+  async think(opts: { drafts?: number } = {}): Promise<Idea & { why?: string; firstStep?: string; thought?: Thought }> {
+    if (!this.#complete) return this.next();
+    const s = this.#load();
+    const thought = await think({
+      lexicon: this.lexicon,
+      complete: this.#complete,
+      theme: s.theme,
+      materials: s.materials,
+      findings: s.findings,
+      weights: this.#weights(s),
+      drafts: opts.drafts,
+    });
+    const seed = thought.chosen.seed;
+    s.counter += 1;
+    const id = `i${s.counter}`;
+    s.recent = [signature(seed), ...s.recent].slice(0, RECENT);
+    s.ideas[id] = { terms: seed.terms, score: 0 };
+    if (seed.slots.finding) {
+      const used = s.findings.find((f) => f.title === seed.slots.finding);
+      if (used) used.used += 1;
+    }
+    this.#save(s);
+    const about = aboutOf(seed, s.theme);
+    const reference = seed.slots.mechanism_source || seed.slots.finding_url || '';
+    return {
+      id,
+      text: thought.text,
+      why: thought.why,
+      firstStep: thought.firstStep,
+      title: about.material && about.aspect ? `${about.material}の${about.aspect}` : about.material ?? about.from ?? '',
+      about,
+      reference: reference.startsWith('https://') ? reference : undefined,
+      templateId: seed.templateId,
+      source: thought.source === 'thought' ? 'ai' : 'engine',
+      createdAt: this.#now().toISOString(),
+      score: 0,
+      thought,
     };
   }
 
@@ -256,13 +317,15 @@ export class Ideas {
     return out;
   }
 
-  async #polish(seed: Seed, text: string): Promise<string | null> {
+  async #polish(seed: Seed, text: string, context?: string): Promise<string | null> {
     if (!this.#complete) return null;
     const slots = Object.entries(seed.slots)
       .filter(([k]) => !k.endsWith('_source') && !k.endsWith('_url'))
       .map(([k, v]) => `- ${k}: ${v}`)
       .join('\n');
-    const prompt = `素材:\n${slots}\n\n語調: ${seed.tone}\n気分: ${seed.mood}\n\n整える前の文:\n${text}`;
+    // ローカル LLM は外を見られない。持ち込んだ話の中身は、ここで渡す。
+    const outside = context ? `\n\n外の話の中身（アプリが取ってきたもの）:\n${context}` : '';
+    const prompt = `素材:\n${slots}${outside}\n\n語調: ${seed.tone}\n気分: ${seed.mood}\n\n整える前の文:\n${text}`;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const timeout = new Promise<null>((resolve) => {
