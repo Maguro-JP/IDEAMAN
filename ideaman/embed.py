@@ -92,6 +92,26 @@ class Ideaman:
         """その考えが属する連鎖を、古い順に辿る。"""
         return self._call(tools.follow_chain, idea_id)["ideas"]
 
+    def watch(self, name: str, *, kind: str, location: str) -> bool:
+        """テーマに、見に行く先を足す（`dir` / `rss` / `arxiv`）。もうあれば False。"""
+        theme = self.store.add_theme(name)
+        return self.store.add_watch(theme.id, kind, location)
+
+    def look_around(self, *, force: bool = False) -> dict[str, Any]:
+        """時間の来ている先を読み、覚えた語と持ち帰った話を返す。
+
+        常駐のワーカーを持たない組み込み先は、手の空いたときにこれを呼ぶ。
+        """
+        from . import observe
+
+        report = observe.observe(self.store, force=force)
+        return {
+            "read": report.read,
+            "learned": [term for _, term in report.learned],
+            "found": [title for _, title in report.found],
+            "errors": report.errors,
+        }
+
     def themes(self) -> list[dict[str, Any]]:
         return self._call(tools.list_themes)["themes"]
 

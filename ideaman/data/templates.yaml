@@ -42,6 +42,13 @@ templates:
     needs: [material, mechanism]
     text: "{mechanism_how}（{mechanism}）。{material}の{mechanism_aspect}で同じことをするなら、何が要るか。"
 
+  # 外から持ち帰った話（フィードの見出し）を、それが触れている材料に当てる。
+  # 題はよその人の文なので、形を選ばないように引用にして運ぶ。
+  - id: news_link
+    tone: question
+    needs: [material, finding, aspect]
+    text: "「{finding}」という話がある。{material}の{aspect}に引き寄せると、何を変えられるか。"
+
   - id: constrained_rebuild
     tone: proposal
     needs: [material, constraint, aspect, probe]

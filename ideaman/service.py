@@ -89,6 +89,8 @@ def _draw(
 
     theme_id = _pick_theme(store, parent)
     materials = store.materials(theme_id) if theme_id is not None else []
+    found = store.findings(theme_id) if theme_id is not None else []
+    findings = [(f["material"], f["title"], f["url"]) for f in found]
 
     duplicates = 0
     idea_seed = None
@@ -103,6 +105,7 @@ def _draw(
             inherit_count=step.inherit,
             materials=materials,
             mood=mood,
+            findings=findings,
         )
         if not store.signature_exists(idea_seed.signature):
             break
@@ -157,6 +160,9 @@ def generate_idea(
         mode=step.mode,
         theme_id=theme_id,
     )
+    if theme_id is not None and idea_seed.slots.get("finding_url"):
+        # 使った話は後ろへ回す。同じ話ばかり当てない。
+        store.use_finding(theme_id, idea_seed.slots["finding_url"])
 
     weights = store.weights()
     best = max((weights.get(term, 1.0) for _, term in idea_seed.terms), default=1.0)

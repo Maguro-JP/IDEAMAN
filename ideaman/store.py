@@ -19,6 +19,9 @@ from pathlib import Path
 from .engine import rhythm
 from .engine.combinator import IdeaSeed
 
+#: 見に行く先の種類。ディレクトリ（コード）、RSS / Atom、arXiv の検索。
+WATCH_KINDS = ("dir", "rss", "arxiv")
+
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 INDEXES_PATH = Path(__file__).resolve().parent / "indexes.sql"
 
@@ -203,7 +206,7 @@ def _reference_of(row: sqlite3.Row) -> str:
         slots = json.loads(row["seed_json"]).get("slots") or {}
     except (ValueError, AttributeError):
         return ""
-    url = slots.get("mechanism_source") or ""
+    url = slots.get("mechanism_source") or slots.get("finding_url") or ""
     return url if isinstance(url, str) and url.startswith("https://") else ""
 
 
@@ -781,6 +784,107 @@ class Store:
         ).fetchall()
         return [_row_to_idea(r) for r in rows]
 
+    # ---- 見に行く先と、持ち帰ったもの -------------------------------------
+
+    def add_watch(self, theme_id: int, kind: str, location: str) -> bool:
+        """見に行く先を足す。もうあれば False。"""
+        if kind not in WATCH_KINDS:
+            raise ValueError(f"見に行く先の種類は {' / '.join(WATCH_KINDS)} のどれかです: {kind}")
+        location = location.strip()
+        if not location:
+            raise ValueError("見に行く先が空です")
+        cur = self.conn.execute(
+            "INSERT OR IGNORE INTO watches (theme_id, kind, location) VALUES (?, ?, ?)",
+            (theme_id, kind, location),
+        )
+        self.conn.commit()
+        return bool(cur.rowcount)
+
+    def drop_watch(self, theme_id: int, location: str) -> int:
+        cur = self.conn.execute(
+            "DELETE FROM watches WHERE theme_id = ? AND location = ?", (theme_id, location)
+        )
+        self.conn.commit()
+        return cur.rowcount or 0
+
+    def watches(self, theme_id: int | None = None, *, active_only: bool = False) -> list[dict]:
+        clause, params = "1 = 1", []
+        if theme_id is not None:
+            clause += " AND w.theme_id = ?"
+            params.append(theme_id)
+        if active_only:
+            clause += " AND t.active = 1"
+        rows = self.conn.execute(
+            "SELECT w.* FROM watches w JOIN themes t ON t.id = w.theme_id "
+            f"WHERE {clause} ORDER BY w.id",
+            params,
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def mark_watch_read(self, watch_id: int, error: str | None = None) -> None:
+        self.conn.execute(
+            "UPDATE watches SET last_read_at = ?, last_error = ? WHERE id = ?",
+            (_now(), error, watch_id),
+        )
+        self.conn.commit()
+
+    def add_finding(self, theme_id: int, material: str, title: str, url: str) -> bool:
+        """フィードから持ち帰った話を 1 つ残す。同じ場所のものがあれば False。"""
+        cur = self.conn.execute(
+            "INSERT OR IGNORE INTO findings (theme_id, material, title, url, created_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (theme_id, material, title, url, _now()),
+        )
+        self.conn.commit()
+        return bool(cur.rowcount)
+
+    def findings(self, theme_id: int, *, fresh_first: bool = True) -> list[dict]:
+        """そのテーマの話。**いまも材料に残っている語のものだけ**を返す。
+
+        材料を外したら、その語に結び付いた話も出さない。まだ使っていない
+        ものを先に、同じなら新しいものを先に並べる。
+        """
+        order = "f.used_count, f.id DESC" if fresh_first else "f.id"
+        rows = self.conn.execute(
+            "SELECT f.* FROM findings f JOIN theme_terms m "
+            "ON m.theme_id = f.theme_id AND m.term = f.material "
+            f"WHERE f.theme_id = ? ORDER BY {order}",
+            (theme_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def use_finding(self, theme_id: int, url: str) -> None:
+        self.conn.execute(
+            "UPDATE findings SET used_count = used_count + 1 WHERE theme_id = ? AND url = ?",
+            (theme_id, url),
+        )
+        self.conn.commit()
+
+    def note_learned(self, theme_id: int, term: str, location: str) -> None:
+        self.conn.execute(
+            "INSERT OR IGNORE INTO learned_terms (theme_id, term, location, learned_at) "
+            "VALUES (?, ?, ?, ?)",
+            (theme_id, term, location, _now()),
+        )
+        self.conn.commit()
+
+    def learned(self, theme_id: int) -> list[dict]:
+        """自分で覚えた材料（いまも材料に残っているもの）。"""
+        rows = self.conn.execute(
+            "SELECT l.term, l.location, l.learned_at FROM learned_terms l "
+            "JOIN theme_terms m ON m.theme_id = l.theme_id AND m.term = l.term "
+            "WHERE l.theme_id = ? ORDER BY l.id",
+            (theme_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def was_learned_before(self, theme_id: int, term: str) -> bool:
+        """一度覚えた語か（人が外したあとも True）。外された語を覚え直さないため。"""
+        row = self.conn.execute(
+            "SELECT 1 FROM learned_terms WHERE theme_id = ? AND term = ?", (theme_id, term)
+        ).fetchone()
+        return row is not None
+
     def idea_context(self, idea_id: int) -> dict[str, str]:
         """そのアイデアが、利用者の何について・何とぶつけて出来たか。
 
@@ -804,7 +908,7 @@ class Store:
             "material": slots.get("material"),
             "aspect": slots.get("aspect") or slots.get("mechanism_aspect"),
             # 遠い側。外の世界の仕組みか、ぶつけた概念。
-            "from": slots.get("mechanism") or slots.get("concept_a"),
+            "from": slots.get("mechanism") or slots.get("finding") or slots.get("concept_a"),
         }
         return {k: v for k, v in found.items() if isinstance(v, str) and v}
 

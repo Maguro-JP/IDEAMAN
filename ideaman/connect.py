@@ -190,5 +190,7 @@ def export_lexicon(lexicon: Lexicon | None = None) -> dict[str, Any]:
         "templates": [
             {"id": t.id, "tone": t.tone, "needs": list(t.needs), "text": t.text}
             for t in lexicon.templates
+            # 持ち帰った話は保管庫ごとのもので、語彙には無い。向こうでは埋められない。
+            if "finding" not in t.needs
         ],
     }

@@ -118,8 +118,21 @@ class Worker:
         deliver_all(self.notifiers, idea)
         return True
 
+    def look_around(self) -> None:
+        """時間の来ている先を見に行く（コードとフィード）。落ちても考え続ける。"""
+        from . import observe
+
+        try:
+            report = observe.observe(self.store)
+        except Exception:
+            log.exception("見に行く途中で落ちた。考えるのは続ける")
+            return
+        if report.learned or report.found:
+            log.info("覚えた語 %d、持ち帰った話 %d", len(report.learned), len(report.found))
+
     def tick(self, now: datetime | None = None) -> None:
         """1周ぶんの仕事。"""
+        self.look_around()
         self.think()
         self.maybe_deliver(now)
 

@@ -354,6 +354,78 @@ def cmd_chain(args: argparse.Namespace, store: Store) -> int:
     return 0
 
 
+def cmd_watch(args: argparse.Namespace, store: Store) -> int:
+    """見に行く先（コードのディレクトリ、フィード）を覚えさせる・見る・今すぐ読む。"""
+    from . import observe
+
+    wanted = [(k, v) for k in ("dir", "rss", "arxiv") for v in (getattr(args, k) or [])]
+    if args.name is None:
+        if wanted or args.drop:
+            print(
+                'どのテーマに対してかが要ります: ideaman watch "テーマ名" --dir ...',
+                file=sys.stderr,
+            )
+            return 1
+    else:
+        for kind, location in wanted:
+            if kind == "dir" and not Path(location).is_dir():
+                print(f"{location} はディレクトリではありません", file=sys.stderr)
+                return 1
+            if kind == "rss" and not location.startswith("https://"):
+                print(f"フィードは https:// で始まる場所にします: {location}", file=sys.stderr)
+                return 1
+        theme = store.add_theme(args.name)
+        for kind, location in wanted:
+            if kind == "dir":
+                location = str(Path(location).resolve())
+            added = store.add_watch(theme.id, kind, location)
+            print(f"{'覚えました' if added else 'もう覚えています'}: {location}")
+        for location in args.drop or []:
+            dropped = store.drop_watch(theme.id, location)
+            if not dropped and Path(location).exists():
+                dropped = store.drop_watch(theme.id, str(Path(location).resolve()))
+            if not dropped:
+                print(f"{location} は覚えていません", file=sys.stderr)
+                return 1
+            print(f"忘れました: {location}")
+
+    if args.now:
+        for line in observe.observe(store, force=True).lines():
+            print(line)
+        return 0
+    if args.name is not None and (wanted or args.drop):
+        return 0
+
+    themes = store.themes(active_only=False)
+    if args.name is not None:
+        themes = [t for t in themes if t.name == args.name]
+    shown = 0
+    for theme in themes:
+        watches = store.watches(theme.id)
+        if not watches:
+            continue
+        shown += 1
+        print(f"[{theme.id}] {theme.name}")
+        for w in watches:
+            when = w["last_read_at"] or "まだ読んでいない"
+            print(f"      {w['kind']:5} {w['location']}（{when}）")
+            if w["last_error"]:
+                print(f"            読めなかった: {w['last_error']}")
+        learned = [row["term"] for row in store.learned(theme.id)]
+        if learned:
+            print(f"      覚えた語 {len(learned)}: {'、'.join(learned)}")
+        found = store.findings(theme.id, fresh_first=False)
+        if found:
+            print(f"      持ち帰った話 {len(found)}:")
+            for f in found[-5:]:
+                print(f"            {f['title']}（{f['material']}）")
+    if not shown:
+        print("見に行く先がまだありません。\n")
+        print('  ideaman watch "テーマ名" --dir ./src --rss https://example.com/feed.xml')
+        print("\nワーカーが間をあけて読みに行き、語を覚え、材料に触れている話を持ち帰ります。")
+    return 0
+
+
 def cmd_mcp(args: argparse.Namespace, store: Store) -> int:
     """標準入出力で MCP として話す（追加依存なし）。相手がこれを起こす。"""
     from . import port
@@ -535,6 +607,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_chain = sub.add_parser("chain", help="連鎖を辿る", parents=[common])
     p_chain.add_argument("idea_id", type=int)
     p_chain.set_defaults(func=cmd_chain)
+
+    p_watch = sub.add_parser(
+        "watch", help="見に行く先（コード、フィード）を覚えさせる", parents=[common]
+    )
+    p_watch.add_argument("name", nargs="?", help="テーマ名（省くと一覧）")
+    p_watch.add_argument("--dir", action="append", help="読むディレクトリ（語を覚える）")
+    p_watch.add_argument("--rss", action="append", help="RSS / Atom の場所（https）")
+    p_watch.add_argument("--arxiv", action="append", help="arXiv の検索語")
+    p_watch.add_argument("--drop", action="append", help="忘れる先")
+    p_watch.add_argument("--now", action="store_true", help="間をあけずに今すぐ読む")
+    p_watch.set_defaults(func=cmd_watch)
 
     p_mcp = sub.add_parser(
         "mcp", help="MCP として話す（標準入出力。ほかの道具が起こす）", parents=[common]
