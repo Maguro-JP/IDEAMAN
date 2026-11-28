@@ -124,3 +124,21 @@ def test_export_to_stdout_is_only_json(places, capsys):
     assert main(["export"]) == 0
     captured = capsys.readouterr()
     assert json.loads(captured.out)["from"] == "ideaman"
+
+
+def test_the_extension_carries_the_current_lexicon():
+    """TypeScript の拡張機能が持つ語彙は、いまの語彙と同じであること。
+
+    手で写すと古くなる。語彙・型・仕組みを足したら `npm run sync` で写す。
+    """
+    import re
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent.parent / "extension" / "src" / "lexicon-data.ts"
+    text = path.read_text(encoding="utf-8")
+    body = re.search(r"DEFAULT_LEXICON: Lexicon = (\{.*\});\s*$", text, re.S)
+    assert body, "lexicon-data.ts の形が変わった"
+    carried = json.loads(body.group(1))
+    assert carried == connect.export_lexicon(with_findings=True), (
+        "extension の語彙が古い。cd extension && npm run sync で写す"
+    )

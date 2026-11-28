@@ -1,0 +1,37 @@
+# 設計の全体
+
+IDEAMAN は「行き詰まったときにきっかけを渡す」部品です。よくあるただの提案ではなく、
+ユーザーの材料（いま取り組んでいることの部品の名前）と、外から持ち込んだ情報（フィード、
+読んだコード、外の世界の仕組み）をぶつけて案を作ります。
+
+## 層
+
+| 層 | 何 | 場所 |
+|---|---|---|
+| 生成 | 語の衝突、型、遠い組の選び方。AI を使わない | `ideaman/engine/`、`extension/src/combine.ts` |
+| 選定 | 連鎖を閉じて、出す価値のある 1〜2 本だけを選ぶ | `ideaman/curator.py`、`extension/src/ideas.ts` の `next` |
+| 観察 | 見に行く先（コード、RSS、arXiv）を読み、語を覚え、話を持ち帰る | `ideaman/observe.py`、`extension` の `learnFrom` `addFindings` |
+| 仕上げ | AI が文を整える。無くても落ちても型のまま出る | `ideaman/llm.py`、`extension/src/ai.ts` |
+| 学習 | 評価で語の重みが動く。人が外した語は覚え直さない | `ideaman/store.py`、`extension` の `rate` |
+
+## 動く形（順番）
+
+1. ローカル LLM で動くアプリ（今）: Python の IDEAMAN。Web と Discord とワーカー。AI は
+   ローカル LLM が第一（`IDEAMAN_LLM=auto` の順はローカル LLM、API、Claude）
+2. 拡張機能（今）: ほかの自作ツールに入れる部品
+   - TypeScript のツール（AdaptiveAIStudio、AIOS）には `extension/`
+   - Python のツール（Company）には `ideaman.embed`
+   - プロセスの外から呼ぶなら MCP（`ideaman mcp`、`POST /mcp`）。詳しくは `docs/integration.md`
+3. ブラウザとサーバー（先）: `extension/` は fetch だけで AI を呼ぶので、そのまま
+   ブラウザとサーバーで動く。サーバーでの常駐と保管は、まだ作っていない
+
+## 環境変数
+
+鍵の名前は、ほかの自作ツールと同じにします（FX と同じ `ANTHROPIC_API_KEY`）。
+一覧は `.env.example` と README の「設定」にあります。
+
+## Python 版と TypeScript 版の違い
+
+TypeScript 版は、連鎖（連想の流れ）、休眠、フィードの取得そのものを持ちません。
+フィードを読むのは組み込み先で、読んだ見出しを `addFindings` に渡します。
+語彙は Python 版から写し（`npm run sync`）、一致を Python 側のテストで確かめます。

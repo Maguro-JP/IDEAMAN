@@ -478,7 +478,8 @@ def cmd_export(args: argparse.Namespace, store: Store) -> int:
     """語彙・文型・仕組みを JSON で書き出す（Python の無い道具が読む）。"""
     from . import connect
 
-    text = json.dumps(connect.export_lexicon(), ensure_ascii=False, indent=2) + "\n"
+    exported = connect.export_lexicon(with_findings=args.with_findings)
+    text = json.dumps(exported, ensure_ascii=False, indent=2) + "\n"
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")
         print(f"書き出しました: {args.out}", file=sys.stderr)
@@ -646,6 +647,11 @@ def build_parser() -> argparse.ArgumentParser:
         "export", help="語彙・文型・仕組みを JSON で書き出す", parents=[common]
     )
     p_export.add_argument("--out", help="書き出す先（省くと標準出力）")
+    p_export.add_argument(
+        "--with-findings",
+        action="store_true",
+        help="外から持ち込んだ話を使う型も入れる（話を受け取れる相手用。extension/ が使う）",
+    )
     p_export.set_defaults(func=cmd_export)
 
     return parser

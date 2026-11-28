@@ -161,7 +161,9 @@ def unregister_from_aas(path: Path | None = None) -> bool:
     return True
 
 
-def export_lexicon(lexicon: Lexicon | None = None) -> dict[str, Any]:
+def export_lexicon(
+    lexicon: Lexicon | None = None, *, with_findings: bool = False
+) -> dict[str, Any]:
     """語彙・文型・仕組みを、Python の無い道具が読める JSON にする。
 
     AdaptiveAIStudio と AIOS は、生成の仕組みを TypeScript に移して持って
@@ -190,7 +192,8 @@ def export_lexicon(lexicon: Lexicon | None = None) -> dict[str, Any]:
         "templates": [
             {"id": t.id, "tone": t.tone, "needs": list(t.needs), "text": t.text}
             for t in lexicon.templates
-            # 持ち帰った話は保管庫ごとのもので、語彙には無い。向こうでは埋められない。
-            if "finding" not in t.needs
+            # 持ち帰った話は保管庫ごとのもので、語彙には無い。話を受け取れる相手
+            # （`extension/`）にだけ出す。AdaptiveAIStudio の今の作りでは埋められない。
+            if with_findings or "finding" not in t.needs
         ],
     }
