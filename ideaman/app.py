@@ -111,6 +111,9 @@ class MaterialsRequest(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """起動時に保管庫を開き、在庫を用意しておく。"""
+    from . import envfile
+
+    envfile.load()
     store = Store()
     app.state.store = store
     target = stock_size()

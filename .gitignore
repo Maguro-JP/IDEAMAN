@@ -14,6 +14,9 @@ dist/
 .ruff_cache/
 .DS_Store
 
+# 鍵を入れる置き場（.env.example だけをリポジトリに置く）
+.env
+
 # WAL モードが作る副ファイル
 *.db-wal
 *.db-shm

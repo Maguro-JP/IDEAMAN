@@ -520,11 +520,15 @@ LLM は**オプション**であって前提ではない。
 | `IDEAMAN_EMBED_WORKER` | `0` | `1` で Web と同じプロセスでワーカーを回す（1台に載せるとき用） |
 | `IDEAMAN_SCAN_ROOT` | （未設定） | Web からディレクトリを読ませてよい場所。**未設定なら Web からは読めない** |
 | `IDEAMAN_TOKEN` | （未設定） | 設定すると Web 全体に鍵が掛かる。**公開する場所で動かすなら必須**（ASCII で） |
-| `ANTHROPIC_API_KEY` | — | あれば LLM 仕上げが有効になる |
-| `IDEAMAN_LLM` | `auto` | 使う AI。`auto` はローカル LLM を第一にし、動いていなければ Anthropic、無ければオフライン。`local` で手元のサーバーだけ、`anthropic` で Claude だけ、`off` で LLM 無し |
+| `IDEAMAN_API_URL` / `IDEAMAN_API_KEY` / `IDEAMAN_API_MODEL` | — | API で呼ぶ AI（OpenAI 互換の chat completions）。3 つそろうと使える。追加の依存は要らない |
+| `ANTHROPIC_API_KEY` | — | あれば Claude での仕上げが有効になる（`pip install -e ".[llm]"` が要る） |
+| `IDEAMAN_LLM` | `auto` | 使う AI。`auto` はローカル LLM を第一にし、動いていなければ API、Anthropic、無ければオフライン。`local` で手元のサーバーだけ、`api` で上の API だけ、`anthropic` で Claude だけ、`off` で LLM 無し |
 | `IDEAMAN_LOCAL_URL` | `http://localhost:11434` | ローカル LLM サーバーの場所 |
 | `IDEAMAN_LOCAL_MODEL` | （未設定） | ローカル LLM の模型。未設定ならサーバーの先頭のものを使う |
 | `DISCORD_BOT_TOKEN` / `DISCORD_CHANNEL_ID` | — | Discord Bot 用 |
+
+値は環境変数で渡すか、起動する場所の `.env` に書く（`.env.example` を写す。`.env` はリポジトリに入らない）。
+もう環境変数にある値は `.env` で上書きされない。いまの状態は `ideaman llm` で見られる。
 
 ## API
 

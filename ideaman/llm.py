@@ -4,8 +4,8 @@ IDEAMAN はアイデアを作る基盤ツールで、特定の AI に依存し�
 仕上げ（`refiner`）も選別（`curator`）も、ここを通して AI に頼む。
 どの AI を使っても同じ形でアイデアが作れる。
 
-- `IDEAMAN_LLM` で選ぶ: `auto`（既定）/ `local` / `anthropic` / `off`
-- `auto` はローカル LLM を第一にし、動いていなければ Anthropic、
+- `IDEAMAN_LLM` で選ぶ: `auto`（既定）/ `local` / `api` / `anthropic` / `off`
+- `auto` はローカル LLM を第一にし、動いていなければ API（`api_llm`）、Anthropic、
   それも無ければオフラインの型に落ちる
 - `local` は手元のサーバーだけを見る。動いていなければオフラインに落ちる
   （Anthropic には回さない）
@@ -25,7 +25,7 @@ from __future__ import annotations
 import logging
 import os
 
-from . import local_llm, runner
+from . import api_llm, local_llm, runner
 
 log = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ def provider() -> str:
     if _ONLY is not None and _ONLY in BACKENDS:
         return _ONLY
     raw = os.environ.get("IDEAMAN_LLM", "auto").strip().lower()
-    if raw in ("auto", "local", "anthropic", "off"):
+    if raw in ("auto", "local", "api", "anthropic", "off"):
         return raw
     if raw in BACKENDS:
         return raw
@@ -65,7 +65,8 @@ def _order() -> list[str]:
         return []
     if selected == "auto":
         # ローカルを第一にし、動いていなければ Anthropic。
-        return ["local", "anthropic"]
+        # 手元に無ければ、設定してある API（`IDEAMAN_API_*`）、次に Anthropic。
+        return ["local", "api", "anthropic"]
     return [selected]
 
 
@@ -143,6 +144,10 @@ BACKENDS: dict[str, dict] = {
         "available": _local_available,
         "complete": _local_complete,
     },
+    "api": {
+        "available": api_llm.available,
+        "complete": api_llm.complete,
+    },
     "anthropic": {
         "available": _anthropic_available,
         "complete": _anthropic_complete,
@@ -214,9 +219,10 @@ def status() -> dict:
         "provider": provider(),
         "backends": {
             name: BACKENDS[name]["available"]()
-            for name in ("local", "anthropic")
+            for name in ("local", "api", "anthropic")
             if name in BACKENDS
         },
         "local": local_llm.LocalLLM().check(),
+        "api": api_llm.status(),
         "runner": runner.LocalRunner().check(),
     }

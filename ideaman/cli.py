@@ -315,6 +315,11 @@ def cmd_llm(args: argparse.Namespace, store: Store) -> int:
     local = info["local"]
     print(f"ローカル LLM の模型: {local['model'] or '（未指定。サーバーの先頭のものを使う）'}")
     print(f"ローカル LLM の状態: {local['detail']}")
+    api = info["api"]
+    print(f"API の状態: {api['detail']}")
+    if api["url"]:
+        key = "あり" if api["key"] else "なし"
+        print(f"  場所 {api['url']} / モデル {api['model'] or '（未指定）'} / 鍵 {key}")
     runner_info = info.get("runner")
     if runner_info:
         print(f"自前ランナーの状態: {runner_info['detail']}")
@@ -645,6 +650,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from . import envfile
+
+    envfile.load()
     args = build_parser().parse_args(argv)
     _configure_logging(args.verbose)
     store = Store(getattr(args, "db", None))

@@ -32,6 +32,10 @@ with Ideaman("ideas.db", complete=my_local_llm) as ideaman:
 それだけを使います。IDEAMAN の側で別の推論サーバーは立てません。渡さなければ、
 AI なしの型のまま出ます。渡した AI が落ちても、None を返しても、アイデアは出ます。
 
+常駐のワーカーを持たない組み込み先は、`ideaman.watch("テーマ", kind="dir", location=...)` で
+見に行く先を足し、手の空いたときに `ideaman.look_around()` を呼びます。語を覚え、
+材料に触れている話を持ち帰って、次の案に使います。
+
 ## 登録する
 
 ```bash

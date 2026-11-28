@@ -808,16 +808,11 @@ class Store:
         return cur.rowcount or 0
 
     def watches(self, theme_id: int | None = None, *, active_only: bool = False) -> list[dict]:
-        clause, params = "1 = 1", []
-        if theme_id is not None:
-            clause += " AND w.theme_id = ?"
-            params.append(theme_id)
-        if active_only:
-            clause += " AND t.active = 1"
+        # 条件は SQL の側で切り替える（文を組み立てない）。
         rows = self.conn.execute(
             "SELECT w.* FROM watches w JOIN themes t ON t.id = w.theme_id "
-            f"WHERE {clause} ORDER BY w.id",
-            params,
+            "WHERE (? IS NULL OR w.theme_id = ?) AND (? = 0 OR t.active = 1) ORDER BY w.id",
+            (theme_id, theme_id, int(active_only)),
         ).fetchall()
         return [dict(r) for r in rows]
 
@@ -844,14 +839,16 @@ class Store:
         材料を外したら、その語に結び付いた話も出さない。まだ使っていない
         ものを先に、同じなら新しいものを先に並べる。
         """
-        order = "f.used_count, f.id DESC" if fresh_first else "f.id"
         rows = self.conn.execute(
             "SELECT f.* FROM findings f JOIN theme_terms m "
             "ON m.theme_id = f.theme_id AND m.term = f.material "
-            f"WHERE f.theme_id = ? ORDER BY {order}",
+            "WHERE f.theme_id = ? ORDER BY f.id",
             (theme_id,),
         ).fetchall()
-        return [dict(r) for r in rows]
+        found = [dict(r) for r in rows]
+        if fresh_first:
+            found.sort(key=lambda f: (f["used_count"], -f["id"]))
+        return found
 
     def use_finding(self, theme_id: int, url: str) -> None:
         self.conn.execute(

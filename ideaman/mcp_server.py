@@ -52,6 +52,9 @@ def build_server(store: Store):
 
 
 def main() -> int:
+    from . import envfile
+
+    envfile.load()
     store = Store()
     try:
         mcp = build_server(store)
