@@ -83,3 +83,22 @@ test('ほかのツールからは Ideas.think() で同じ機能を使える。AI
   const plain = await new Ideas().think();
   assert.equal(plain.source, 'engine');
 });
+
+test('つなぎ方: ローカルを先に試し、答えが無いときだけサーバーに頼む', async () => {
+  const { local, first } = await import('../src/index.ts');
+  const asked: string[] = [];
+  const server: Complete = async () => {
+    asked.push('server');
+    return 'サーバーの答え';
+  };
+  const down = local(() => {
+    asked.push('local');
+    throw new Error('落ちた');
+  });
+  assert.equal(await first(down, server)?.('s', 'p'), 'サーバーの答え');
+  assert.deepEqual(asked, ['local', 'server']);
+  asked.length = 0;
+  assert.equal(await first(local(() => '手元の答え'), server)?.('s', 'p'), '手元の答え');
+  assert.deepEqual(asked, []);
+  assert.equal(first(undefined, null), undefined);
+});

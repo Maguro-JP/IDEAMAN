@@ -2,6 +2,7 @@ export { Ideas, cleanMaterial, cleanTitle, usablePolish, POLISH_SYSTEM, DRAFTS }
 export type { IdeasOptions } from './ideas.ts';
 export { combine, render, signature, distance } from './combine.ts';
 export { anthropic, openAICompatible, fromEnv } from './ai.ts';
+export { local, first } from './connectors.ts';
 export type { AnthropicOptions, OpenAICompatibleOptions } from './ai.ts';
 export { keywords, mentions } from './learn.ts';
 export { parseFeed, readFeeds } from './feeds.ts';

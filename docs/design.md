@@ -14,6 +14,29 @@ IDEAMAN は「行き詰まったときにきっかけを渡す」部品です。
 | 仕上げ | AI が文を整える。無くても落ちても型のまま出る | `ideaman/llm.py`、`extension/src/ai.ts` |
 | 学習 | 評価で語の重みが動く。人が外した語は覚え直さない | `ideaman/store.py`、`extension` の `rate` |
 
+## 組み込み方（自作ツールの中に入れる）
+
+アイデアの機能は、IDEAMAN を別に動かして呼ぶものではなく、各自作ツールの中に部品として
+丸ごと入れます。入れたあとは、そのツールのものです。
+
+| ツールの言語 | 部品 | 入れ方 |
+|---|---|---|
+| Python（Company など） | `extension/python/idea_kit`（標準ライブラリだけ） | `node extension/scripts/vendor.mjs <ツール> --lang py` |
+| TypeScript（AdaptiveAIStudio、AIOS など） | `extension/src`（依存なし） | `node extension/scripts/vendor.mjs <ツール> --lang ts` |
+
+どちらも同じ手順・同じ語彙で、呼び方もそろえてあります（`set_theme` / `setTheme`、
+`learn_from` / `learnFrom`、`refresh`、`next`、`think`、`rate`）。
+
+## AI のつなぎ方
+
+| AI | どこにあるか | つなぎ方 |
+|---|---|---|
+| ローカル LLM | ツールの中。外に出ない | ツールが持っている関数を `connectors.local(...)` で渡す |
+| サーバー（Claude、自分で立てる AI サーバー） | 外 | `connectors.anthropic()`（鍵は `ANTHROPIC_API_KEY`）、`connectors.openai_compatible(...)` |
+
+`connectors.first(ローカル, サーバー)` で、ローカルを先に試し、答えが無いときだけサーバーに頼みます。
+どれも無いとき、落ちたときは、AI を通さない型のまま出します。
+
 ## 動く形（順番）
 
 1. ローカル LLM で動くアプリ（今）: Python の IDEAMAN。Web と Discord とワーカー。AI は
