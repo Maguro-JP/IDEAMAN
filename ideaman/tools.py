@@ -27,14 +27,27 @@ SERVER_NAME = "ideaman_mcp"
 MAX_LIMIT = 50
 
 
-def _as_dict(idea: Idea) -> dict[str, Any]:
-    """アイデアを Claude に渡す形にする。
+def _title(about: dict[str, str]) -> str:
+    """一覧に並べるときの短い見出し。材料と側面から作る（AI は使わない）。"""
+    material, aspect = about.get("material"), about.get("aspect")
+    if material and aspect:
+        return f"{material}の{aspect}"
+    return material or about.get("from") or ""
+
+
+def _as_dict(store: Store, idea: Idea) -> dict[str, Any]:
+    """アイデアを相手に渡す形にする。
 
     内部だけの値（seed_json など）は出さない。
     """
+    about = store.idea_context(idea.id)
     return {
         "id": idea.id,
         "text": idea.text,
+        # 一覧に並べる短い見出しと、なぜこれが来たか（利用者のどのテーマの、
+        # どの材料の話で、何とぶつけたか）。カードとして見せるためのもの。
+        "title": _title(about),
+        "about": about,
         "score": idea.score,
         "chain_id": idea.chain_id,
         "mode": idea.mode,
@@ -59,13 +72,14 @@ def receive_idea(store: Store, domain: str | None = None) -> str:
             省略すると分野を問わない。
 
     Returns:
-        JSON 文字列。`{"id": int, "text": str, "score": int,
+        JSON 文字列。`{"id": int, "text": str, "title": str,
+        "about": {"theme", "material", "aspect", "from"}, "score": int,
         "chain_id": int, "mode": "associate"|"wander", "created_at": str}`。
         `mode` が `associate` なら、それは直前の考えから連想して
         生まれたもの（`ideaman_follow_chain` で流れを辿れる）。
     """
     idea = service.receive_idea(store, domain=domain)
-    return json.dumps(_as_dict(idea), ensure_ascii=False, indent=2)
+    return json.dumps(_as_dict(store, idea), ensure_ascii=False, indent=2)
 
 
 def browse_ideas(store: Store, query: str | None = None, limit: int = 20) -> str:
@@ -90,7 +104,7 @@ def browse_ideas(store: Store, query: str | None = None, limit: int = 20) -> str
     limit = max(1, min(limit, MAX_LIMIT))
     ideas = store.search(query, limit=limit)
     return json.dumps(
-        {"count": len(ideas), "ideas": [_as_dict(i) for i in ideas]},
+        {"count": len(ideas), "ideas": [_as_dict(store, i) for i in ideas]},
         ensure_ascii=False,
         indent=2,
     )
@@ -126,7 +140,7 @@ def follow_chain(store: Store, idea_id: int) -> str:
         {
             "chain_id": chain[0].chain_id if chain else None,
             "count": len(chain),
-            "ideas": [_as_dict(i) for i in chain],
+            "ideas": [_as_dict(store, i) for i in chain],
         },
         ensure_ascii=False,
         indent=2,
@@ -163,7 +177,7 @@ def rate_idea(store: Store, idea_id: int, score: int, note: str | None = None) -
             {"error": f"score は 1 / 0 / -1 のいずれかです（受け取った値: {score}）。"},
             ensure_ascii=False,
         )
-    return json.dumps(_as_dict(idea), ensure_ascii=False, indent=2)
+    return json.dumps(_as_dict(store, idea), ensure_ascii=False, indent=2)
 
 
 def register_theme(

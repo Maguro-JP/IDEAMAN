@@ -205,3 +205,30 @@ def test_http_port_needs_the_same_key_as_the_rest(client, monkeypatch):
     assert client.post("/mcp", json=body).status_code == 401
     ok = client.post("/mcp", json=body, headers={"Authorization": "Bearer aikagi"})
     assert ok.status_code == 200
+
+
+def test_an_idea_says_what_it_is_about(store):
+    """受け取った案に、見出しと「なぜこれが来たか」が付くこと。
+
+    誰にでも当てはまる提案より、その人が話したことに基づく提案のほうが
+    効く。相手の画面がカードにできるように、テーマ・材料・ぶつけた相手を
+    本文とは別に渡す。乱数で型が変わるので、何度も引いて確かめる。
+    """
+    call(store, "ideaman_register_theme", {"name": "予約", "materials": ["通知", "締切", "在庫"]})
+    seen_from = False
+    for _ in range(40):
+        idea = json.loads(call(store, "ideaman_receive_idea")[0])
+        about = idea["about"]
+        assert about["theme"] == "予約", idea
+        assert about["material"] in ("通知", "締切", "在庫"), idea
+        assert about["material"] in idea["title"], idea
+        assert about["material"] in idea["text"], idea
+        assert all(isinstance(v, str) and v for v in about.values()), idea
+        seen_from = seen_from or "from" in about
+    assert seen_from, "ぶつけた相手が一度も出なかった"
+
+
+def test_an_idea_without_a_theme_has_nothing_made_up(store):
+    for _ in range(10):
+        idea = json.loads(call(store, "ideaman_receive_idea")[0])
+        assert "theme" not in idea["about"] and "material" not in idea["about"], idea

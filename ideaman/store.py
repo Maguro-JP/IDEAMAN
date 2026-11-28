@@ -781,6 +781,33 @@ class Store:
         ).fetchall()
         return [_row_to_idea(r) for r in rows]
 
+    def idea_context(self, idea_id: int) -> dict[str, str]:
+        """そのアイデアが、利用者の何について・何とぶつけて出来たか。
+
+        受け取った側が「なぜこれが自分に来たか」を見せられるようにする
+        （テーマ・材料・側面・ぶつけた相手）。無いものは入れない。
+        種が読めないときは空。
+        """
+        row = self.conn.execute(
+            "SELECT i.seed_json, t.name AS theme FROM ideas i "
+            "LEFT JOIN themes t ON t.id = i.theme_id WHERE i.id = ?",
+            (idea_id,),
+        ).fetchone()
+        if row is None:
+            return {}
+        try:
+            slots = json.loads(row["seed_json"] or "{}").get("slots") or {}
+        except (ValueError, AttributeError):
+            slots = {}
+        found = {
+            "theme": row["theme"],
+            "material": slots.get("material"),
+            "aspect": slots.get("aspect") or slots.get("mechanism_aspect"),
+            # 遠い側。外の世界の仕組みか、ぶつけた概念。
+            "from": slots.get("mechanism") or slots.get("concept_a"),
+        }
+        return {k: v for k, v in found.items() if isinstance(v, str) and v}
+
     def take_ready(self, domain: str | None = None) -> Idea | None:
         """在庫から1件取り出して `seen` にする。無ければ None。
 
