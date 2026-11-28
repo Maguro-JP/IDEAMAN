@@ -25,3 +25,4 @@
 | 2026-11-28 | 見つけてもらう手段は、Company が決めた登録簿（`services.json`）に合わせる。`cwd` は空にしない | 置き場と形を IDEAMAN で別に決めると、相手の側に設定が要る。`cwd` が空だと Company は「入っていない」と見て道具を数えに来なかった（実物で確かめた） | `ideaman/connect.py` |
 | 2026-11-28 | `POST /mcp` では `scan_path` を出さず、送られても断る | 手元用の `scan` を公開の経路に広げて、任意のパスが読めたことがある（CLAUDE.md） | `port.REMOTE_HIDDEN` |
 | 2026-11-28 | 生成の仕組みを自分で持つ道具には、語彙を JSON で書き出して渡す。形は AdaptiveAIStudio の `IdeaLexicon` に合わせる | 向こうは語彙を手で写していて、外の世界の仕組みが入っていなかった。選ばなかった案: TypeScript のファイルを IDEAMAN から生成する（相手のリポジトリの中身を IDEAMAN が決めることになる） | `connect.export_lexicon` |
+| 2026-11-28 | 組み込み先が AI を渡したら、それだけを使う。IDEAMAN の側で別の推論サーバーを立てない（AI の判断） | 模型を持っているのは組み込み先で、こちらが立てると記憶を食う。環境変数より優先する。選ばなかった案: 渡された AI を先に試し、駄目なら自前のランナーに回す | `ideaman/embed.py`、`llm.use_only` |

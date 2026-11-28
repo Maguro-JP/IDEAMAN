@@ -1,17 +1,36 @@
 # ほかの道具から IDEAMAN を使う
 
-IDEAMAN は、行き詰まったときにきっかけを渡す側です。ほかの道具は、次の 3 つの口の
-どれかで呼びます。どれも追加の依存と API キーが要りません。
+IDEAMAN は、行き詰まったときにきっかけを渡す側です。ほかの道具は、次の 4 つの口の
+どれかで使います。どれも追加の依存と API キーが要りません。
 
 | 口 | 何 | 向いている相手 |
 |---|---|---|
 | `ideaman mcp` | MCP（標準入出力）。相手がこのプロセスを起こす | 同じマシンで動く道具。常駐が要らない |
 | `POST /mcp` | MCP（HTTP）。常駐している Web に 1 通ずつ送る | 別のマシンや、プロセスを起こせない道具 |
 | `ideaman export` | 語彙・文型・仕組みの JSON | 生成の仕組みを自分の中に持っている道具 |
+| `ideaman.embed` | Python の中で部品として読む | Python の道具。自分のローカル LLM を使わせたいとき |
 
 道具は 7 つで、どの口でも同じです（中身は `ideaman/tools.py`）。
 使う順番は、`ideaman_register_theme` でテーマと材料を教え、`ideaman_receive_idea` で
 1 つ受け取り、反応があれば `ideaman_rate_idea` で評価を返す、です。
+
+## 中に組み込む（Python の道具）
+
+同じプロセスの中で部品として使うときは、`ideaman.embed` を読みます。
+要るのは PyYAML だけで、Web の FastAPI は読み込みません。
+
+```python
+from ideaman.embed import Ideaman
+
+with Ideaman("ideas.db", complete=my_local_llm) as ideaman:
+    ideaman.theme("予約の流れを直す", ["通知", "締切", "在庫"])
+    idea = ideaman.idea()
+    ideaman.rate(idea["id"], 1)
+```
+
+`complete(system, prompt)` に組み込み先のローカル LLM を渡すと、仕上げと選別は
+それだけを使います。IDEAMAN の側で別の推論サーバーは立てません。渡さなければ、
+AI なしの型のまま出ます。渡した AI が落ちても、None を返しても、アイデアは出ます。
 
 ## 登録する
 

@@ -48,6 +48,8 @@ def provider() -> str:
 
     知らない値は既定と同じにする。
     """
+    if _ONLY is not None and _ONLY in BACKENDS:
+        return _ONLY
     raw = os.environ.get("IDEAMAN_LLM", "auto").strip().lower()
     if raw in ("auto", "local", "anthropic", "off"):
         return raw
@@ -152,6 +154,28 @@ def register(name: str, *, available, complete) -> None:
     """新しい AI の窓口を足す。`available` は使えるかの関数、
     `complete` は文章を頼む関数（`system, prompt, max_tokens=..., thinking=...`）。"""
     BACKENDS[name] = {"available": available, "complete": complete}
+
+
+#: 組み込み先が自分の AI を渡したとき、その名前。これがある間は、ほかの AI を見ない。
+_ONLY: str | None = None
+
+
+def use_only(name: str | None) -> None:
+    """登録した AI だけを使う（None で元に戻す）。
+
+    ほかの道具に組み込まれて動くとき、模型を持っているのは組み込み先。
+    こちらが勝手に別の推論サーバーを立てると、組み込み先の記憶を食う。
+    環境変数より優先する。
+    """
+    global _ONLY
+    _ONLY = name
+
+
+def unregister(name: str) -> None:
+    """足した AI の窓口を外す。`use_only` がそれを指していれば戻す。"""
+    BACKENDS.pop(name, None)
+    if name == _ONLY:
+        use_only(None)
 
 
 def available() -> bool:
