@@ -29,8 +29,30 @@ from . import api_llm, local_llm, runner
 
 log = logging.getLogger(__name__)
 
-#: Anthropic で使う模型。
+#: Anthropic で使うモデルの既定。`IDEAMAN_ANTHROPIC_MODEL` で変えられる。
 ANTHROPIC_MODEL = "claude-opus-5"
+
+
+def anthropic_model() -> str:
+    return os.environ.get("IDEAMAN_ANTHROPIC_MODEL", "").strip() or ANTHROPIC_MODEL
+
+
+def anthropic_problem() -> str | None:
+    """Claude が使えない理由。使えるなら None。鍵の中身には触れない。
+
+    **鍵を入れたのに動かない、を黙って起こさない。** 鍵はあるのに
+    パッケージが無いときは、そう言う。
+    """
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return "ANTHROPIC_API_KEY がありません"
+    try:
+        import anthropic  # noqa: F401
+    except ImportError:
+        return (
+            "ANTHROPIC_API_KEY はありますが、anthropic が入っていません: "
+            'pip install "ideaman[llm]"'
+        )
+    return None
 
 #: 1 回の仕上げで頼む量の上限。
 MAX_TOKENS = 512
@@ -92,7 +114,7 @@ def _anthropic_complete(
 
         client = anthropic.Anthropic()
         kwargs: dict = {
-            "model": ANTHROPIC_MODEL,
+            "model": anthropic_model(),
             "max_tokens": max_tokens,
             "system": system,
             "messages": [{"role": "user", "content": prompt}],
@@ -224,5 +246,9 @@ def status() -> dict:
         },
         "local": local_llm.LocalLLM().check(),
         "api": api_llm.status(),
+        "anthropic": {
+            "model": anthropic_model(),
+            "detail": anthropic_problem() or "設定してあります",
+        },
         "runner": runner.LocalRunner().check(),
     }

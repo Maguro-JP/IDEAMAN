@@ -127,3 +127,29 @@ def test_env_file_fills_what_is_missing_and_overrides_nothing(tmp_path, monkeypa
 
 def test_a_missing_env_file_is_fine(tmp_path):
     assert envfile.load(tmp_path / "none.env") == []
+
+
+def test_claude_uses_the_same_key_name_as_the_other_repositories(monkeypatch):
+    """鍵の名前は、ほかのリポジトリと同じ `ANTHROPIC_API_KEY`。
+
+    鍵が無いとき・鍵はあるのにパッケージが無いときに、理由を言うこと
+    （入れたのに黙って動かない、を起こさない）。鍵の中身は出さない。
+    """
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert llm.anthropic_problem() == "ANTHROPIC_API_KEY がありません"
+    monkeypatch.setenv("ANTHROPIC_API_KEY", KEY)
+    problem = llm.anthropic_problem()
+    try:
+        import anthropic  # noqa: F401
+    except ImportError:
+        assert "anthropic が入っていません" in problem and "ideaman[llm]" in problem
+    else:
+        assert problem is None
+    assert KEY not in json.dumps(llm.status()["anthropic"], ensure_ascii=False)
+
+
+def test_the_claude_model_can_be_changed(monkeypatch):
+    monkeypatch.delenv("IDEAMAN_ANTHROPIC_MODEL", raising=False)
+    assert llm.anthropic_model() == llm.ANTHROPIC_MODEL
+    monkeypatch.setenv("IDEAMAN_ANTHROPIC_MODEL", " claude-sonnet-5 ")
+    assert llm.anthropic_model() == "claude-sonnet-5"

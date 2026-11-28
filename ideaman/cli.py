@@ -315,8 +315,10 @@ def cmd_llm(args: argparse.Namespace, store: Store) -> int:
     local = info["local"]
     print(f"ローカル LLM の模型: {local['model'] or '（未指定。サーバーの先頭のものを使う）'}")
     print(f"ローカル LLM の状態: {local['detail']}")
+    claude = info["anthropic"]
+    print(f"Claude の状態: {claude['detail']}（モデル {claude['model']}）")
     api = info["api"]
-    print(f"API の状態: {api['detail']}")
+    print(f"OpenAI 互換の API の状態: {api['detail']}")
     if api["url"]:
         key = "あり" if api["key"] else "なし"
         print(f"  場所 {api['url']} / モデル {api['model'] or '（未指定）'} / 鍵 {key}")
