@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+import logging
 import math
 import re
 import threading
@@ -18,6 +19,8 @@ from . import think as thinking
 from .engine import combine, lexicon, render, signature
 
 Complete = Callable[[str, str], "str | None"]
+
+log = logging.getLogger(__name__)
 
 DRAFTS = 7
 RECENT = 30
@@ -268,7 +271,8 @@ class Ideas:
                 try:
                     self.tick(feeds)
                 except Exception:
-                    pass  # 次の回に持ち越す
+                    # 次の回に持ち越す。理由は残す（組み込み先のログに出る）
+                    log.warning("idea_kit: 定期の更新が落ちました", exc_info=True)
                 stop.wait(every_seconds)
 
         threading.Thread(target=loop, daemon=True, name="idea_kit").start()
