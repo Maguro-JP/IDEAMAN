@@ -34,6 +34,13 @@ export const LEARN_PER_CALL = 3;
 /** 持ち込んだ話の上限。古いものから捨てる。 */
 export const MAX_FINDINGS = 50;
 
+/** ストックに持っておく案の数。 */
+export const STOCK = 5;
+/** これより長くストックにいて選ばれない案は取り下げる（時間）。 */
+export const STALE_HOURS = 24;
+/** 一覧に出してこの回数選ばれなかった案は取り下げる。 */
+export const MAX_SHOWN = 3;
+
 const STATE_KEY = 'ideaman.state.v1';
 
 export const POLISH_SYSTEM = `あなたはアイデアの種を短い日本語に整える編集者です。ユーザーの質問に答えるアシスタントではありません。
@@ -56,10 +63,12 @@ interface State {
   recent: string[];
   ideas: Record<string, { terms: Array<[string, string]>; score: number }>;
   counter: number;
+  /** ストック。出す前の案。`shown` は一覧に出したのに選ばれなかった回数。 */
+  stock: Array<{ idea: Idea; shown: number }>;
 }
 
 function emptyState(): State {
-  return { materials: [], learned: [], dropped: [], findings: [], rated: {}, recent: [], ideas: {}, counter: 0 };
+  return { materials: [], learned: [], dropped: [], findings: [], rated: {}, recent: [], ideas: {}, counter: 0, stock: [] };
 }
 
 class MemoryStorage implements StorageLike {
@@ -106,7 +115,11 @@ export class Ideas {
     this.#now = opts.now ?? (() => new Date());
   }
 
+  /** 置き場に書けなかったときの控え。書けなくても、このプロセスの間は続きから動く。 */
+  #unsaved?: State;
+
   #load(): State {
+    if (this.#unsaved) return structuredClone(this.#unsaved);
     try {
       const raw = this.#storage.getItem(STATE_KEY);
       return raw ? { ...emptyState(), ...(JSON.parse(raw) as Partial<State>) } : emptyState();
@@ -116,10 +129,12 @@ export class Ideas {
   }
 
   #save(state: State): void {
+    this.#unsaved = undefined;
     try {
       this.#storage.setItem(STATE_KEY, JSON.stringify(state));
     } catch {
-      // 置き場がいっぱい・使えない。状態は残らないが、案は出せる
+      // 置き場がいっぱい・使えない。手元の控えで続ける（閉じたら消える）
+      this.#unsaved = structuredClone(state);
     }
   }
 
@@ -196,9 +211,66 @@ export class Ideas {
     return { kept: this.addFindings(findings), read: findings.length, errors };
   }
 
-  /** 案を 1 本出す。何本か作って選び、AI があれば整える。 */
-  async next(): Promise<Idea> {
+  /**
+   * 起動したときに呼ぶ。**ストックは必ず作り直す**（前に作った案は取り下げ、
+   * いまの材料と外の話で作る）。フィードを渡せば先に読む（読めなくても止まらない）。
+   */
+  async start(feeds: readonly string[] = [], opts: { fetch?: typeof fetch } = {}) {
+    const refreshed = feeds.length ? await this.refresh(feeds, opts) : undefined;
     const s = this.#load();
+    const withdrawn = s.stock.length;
+    s.stock = [];
+    this.#save(s);
+    await this.fill();
+    return { withdrawn, stock: this.#load().stock.length, refreshed };
+  }
+
+  /**
+   * ストックを満たす。その前に、長くいて選ばれない案と、何度も見せて選ばれなかった
+   * 案を取り下げる。**取り下げた案がまた作られるのは止めない**（そのときは仕方ない）。
+   */
+  async fill(): Promise<number> {
+    const s = this.#load();
+    const now = this.#now().getTime();
+    const before = s.stock.length;
+    s.stock = s.stock.filter(
+      (x) => x.shown < MAX_SHOWN && now - Date.parse(x.idea.createdAt) < STALE_HOURS * 3_600_000,
+    );
+    const withdrawn = before - s.stock.length;
+    while (s.stock.length < STOCK) s.stock.push({ idea: await this.#compose(s), shown: 0 });
+    this.#save(s);
+    return withdrawn;
+  }
+
+  /** ストックを一覧で見る（アイデアのタブなど）。見せた回数を数える。 */
+  async list(): Promise<Idea[]> {
+    await this.fill();
+    const s = this.#load();
+    for (const x of s.stock) x.shown += 1;
+    this.#save(s);
+    return s.stock.map((x) => x.idea);
+  }
+
+  /** ストックから案を選ぶ（採用）。ストックから外し、空いた分を作り足す。 */
+  async choose(id: string): Promise<Idea> {
+    const s = this.#load();
+    const at = s.stock.findIndex((x) => x.idea.id === id);
+    if (at < 0) throw new RangeError(`案 ${id} はストックにありません（取り下げたか、もう選んだ）`);
+    const [taken] = s.stock.splice(at, 1);
+    this.#save(s);
+    await this.fill();
+    return (taken as { idea: Idea }).idea;
+  }
+
+  /** 案を 1 本出す。ストックの先頭（いちばん点の高いもの）を渡し、作り足す。 */
+  async next(): Promise<Idea> {
+    await this.fill();
+    const first = this.#load().stock[0] as { idea: Idea };
+    return this.choose(first.idea.id);
+  }
+
+  /** 案を 1 本作る（ストックに入れる前）。何本か作って選び、AI があれば整える。 */
+  async #compose(s: State): Promise<Idea> {
     const weights = this.#weights(s);
     const findings = [...s.findings].sort((a, b) => a.used - b.used);
     const recent = new Set(s.recent);
@@ -228,7 +300,6 @@ export class Ideas {
       const used = s.findings.find((f) => f.title === seed.slots.finding);
       if (used) used.used += 1;
     }
-    this.#save(s);
 
     const about = aboutOf(seed, s.theme);
     const reference = seed.slots.mechanism_source || seed.slots.finding_url || '';
@@ -298,6 +369,8 @@ export class Ideas {
     if (!idea) throw new RangeError(`案 ${id} はありません（古い案は 200 件を超えると忘れます）`);
     const delta = score - idea.score;
     idea.score = score;
+    // 不採用の案は、ストックにあれば取り下げる。
+    if (score < 0) s.stock = s.stock.filter((x) => x.idea.id !== id);
     for (const [pool, term] of idea.terms) {
       if (pool === 'probes') continue; // 試し方は評価しない（Python 版と同じ）
       const r = (s.rated[term] ??= { sum: 0, count: 0 });

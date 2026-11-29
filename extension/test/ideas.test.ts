@@ -255,3 +255,62 @@ test('RSS と Atom を読む', async () => {
   assert.equal(items[0]?.summary, 'まとめて送る形にした。');
   assert.equal(items[3]?.link, 'https://example.com/d');
 });
+
+test('ストック: 複数持ち、起動したら必ず作り直す', async () => {
+  const { STOCK } = await import('../src/index.ts');
+  const storage = new Mem();
+  const a = new Ideas({ storage });
+  a.setTheme('予約', ['通知', '在庫', '締切']);
+  const first = await a.list();
+  assert.equal(first.length, STOCK);
+  assert.equal(new Set(first.map((i) => i.id)).size, STOCK);
+
+  const b = new Ideas({ storage }); // 次の起動
+  const r = await b.start();
+  assert.equal(r.withdrawn, STOCK);
+  const fresh = await b.list();
+  assert.equal(fresh.length, STOCK);
+  assert.ok(fresh.every((i) => !first.some((f) => f.id === i.id)), '前の起動の案が残った');
+});
+
+test('ストック: 選んだ案は外れて作り足し、不採用の案は取り下げる', async () => {
+  const { STOCK } = await import('../src/index.ts');
+  const ideas = new Ideas();
+  ideas.setTheme('予約', ['通知', '在庫']);
+  const list = await ideas.list();
+  const taken = await ideas.choose(list[0]!.id);
+  assert.equal(taken.id, list[0]!.id);
+  ideas.rate(list[1]!.id, -1);
+  const after = await ideas.list();
+  assert.equal(after.length, STOCK);
+  assert.ok(!after.some((i) => i.id === list[0]!.id || i.id === list[1]!.id));
+  await assert.rejects(ideas.choose(list[1]!.id), /ストックにありません/);
+});
+
+test('ストック: 長く選ばれない案と、何度見せても選ばれない案は取り下げる', async () => {
+  const { MAX_SHOWN, STALE_HOURS } = await import('../src/index.ts');
+  let now = new Date('2026-11-29T00:00:00Z');
+  const ideas = new Ideas({ now: () => now });
+  ideas.setTheme('予約', ['通知', '在庫']);
+  const first = await ideas.list();
+  for (let i = 1; i < MAX_SHOWN; i++) await ideas.list();
+  const shownOut = await ideas.list(); // MAX_SHOWN 回見せたあとの一覧
+  assert.ok(shownOut.every((i) => !first.some((f) => f.id === i.id)), '何度見せても残った');
+
+  const kept = shownOut.map((i) => i.id);
+  now = new Date(now.getTime() + (STALE_HOURS + 1) * 3_600_000);
+  assert.ok((await ideas.fill()) >= 1);
+  assert.ok((await ideas.list()).every((i) => !kept.includes(i.id)), '古い案が残った');
+});
+
+test('取り下げた案がまた作られるのは止めない（同じ組を禁止しない）', async () => {
+  const ideas = new Ideas();
+  ideas.setTheme('予約', ['通知']);
+  const texts = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    const [x] = await ideas.list();
+    texts.add(x!.text);
+    ideas.rate(x!.id, -1);
+  }
+  assert.ok(texts.size > 1);
+});

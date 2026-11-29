@@ -7,6 +7,7 @@ import json
 import math
 import re
 import threading
+import time
 import urllib.request
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
@@ -25,6 +26,12 @@ RATING_PRIOR = 3.0
 LEARN_PER_CALL = 3
 MAX_FINDINGS = 50
 MAX_IDEAS = 200
+#: ストックに持っておく案の数。
+STOCK = 5
+#: これより長くストックにいて選ばれない案は取り下げる（時間）。
+STALE_HOURS = 24
+#: 一覧に出してこの回数選ばれなかった案は取り下げる。
+MAX_SHOWN = 3
 
 POLISH_SYSTEM = (
     "あなたはアイデアの種を短い日本語に整える編集者です。ユーザーの質問に答える"
@@ -108,7 +115,7 @@ def parse_feed(xml: str) -> list[dict[str, str]]:
 
 def _empty() -> dict[str, Any]:
     return {"theme": None, "materials": [], "learned": [], "dropped": [], "findings": [],
-            "rated": {}, "recent": [], "ideas": {}, "counter": 0}
+            "rated": {}, "recent": [], "ideas": {}, "counter": 0, "stock": []}
 
 
 class Ideas:
@@ -126,12 +133,14 @@ class Ideas:
         *,
         complete: Complete | None = None,
         fetch: Callable[[str], bytes] | None = None,
+        now: Callable[[], float] | None = None,
     ) -> None:
         self.path = Path(path) if path else None
         self.complete = complete
         self._fetch = fetch or _default_fetch
         self._memory = _empty()
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+        self._now = now or time.time
 
     # ---- 状態 ----
     def _load(self) -> dict[str, Any]:
@@ -246,6 +255,7 @@ class Ideas:
                 if f["title"] == seed["slots"]["finding"]:
                     f["used"] += 1
         sl = seed["slots"]
+        created = self._now()
         about = {"theme": s["theme"], "material": sl.get("material"),
                  "aspect": sl.get("aspect") or sl.get("mechanism_aspect"),
                  "from": sl.get("mechanism") or sl.get("finding") or sl.get("concept_a")}
@@ -255,31 +265,85 @@ class Ideas:
                  else about.get("material") or about.get("from") or "")
         return {"id": idea_id, "text": text, "title": title, "about": about,
                 "reference": ref if ref.startswith("https://") else "", "template_id": seed["template_id"],
-                "source": source, **(extra or {})}
+                "source": source, "created_at": created, **(extra or {})}
 
-    def next(self) -> dict[str, Any]:
-        """案を 1 本。何本か作って選び、AI があれば整える（落ちても型のまま）。"""
+    # ---- ストック ----
+    def start(self, feeds: Sequence[str] = ()) -> dict[str, Any]:
+        """起動したときに呼ぶ。**ストックは必ず作り直す。** フィードがあれば先に読む。"""
+        refreshed = self.refresh(feeds) if feeds else None
         with self._lock:
             s = self._load()
-            weights = self._weights(s)
-            findings = sorted(s["findings"], key=lambda f: f["used"])
-            recent = set(s["recent"])
-            best = None
-            for _ in range(DRAFTS):
-                seed = combine(s["materials"], findings, weights)
-                liked = sum(math.log(weights.get(t, 1.0)) for _, t in seed["terms"]) / max(len(seed["terms"]), 1)
-                score = (0.5 * seed["novelty"] + 0.3 * math.tanh(liked)
-                         + (-1 if signature(seed) in recent else 0.2) + (0.1 if seed["slots"].get("finding") else 0))
-                if best is None or score > best[1]:
-                    best = (seed, score)
-            seed = best[0]
-            text, source = render(seed), "engine"
-            polished = self._polish(seed, text)
-            if polished and _usable(polished, text):
-                text, source = polished.strip(), "ai"
-            idea = self._record(s, seed, text, source)
+            withdrawn = len(s["stock"])
+            s["stock"] = []
             self._save(s)
-            return idea
+        self.fill()
+        return {"withdrawn": withdrawn, "stock": len(self._load()["stock"]), "refreshed": refreshed}
+
+    def fill(self) -> int:
+        """ストックを満たす。長くいて選ばれない案と、何度見せても選ばれない案を取り下げる。
+
+        取り下げた案がまた作られるのは止めない（そのときは仕方ない）。
+        """
+        with self._lock:
+            s = self._load()
+            now = self._now()
+            before = len(s["stock"])
+            s["stock"] = [
+                x for x in s["stock"]
+                if x["shown"] < MAX_SHOWN and now - x["idea"]["created_at"] < STALE_HOURS * 3600
+            ]
+            withdrawn = before - len(s["stock"])
+            while len(s["stock"]) < STOCK:
+                s["stock"].append({"idea": self._compose(s), "shown": 0})
+            self._save(s)
+            return withdrawn
+
+    def list(self) -> list[dict[str, Any]]:
+        """ストックを一覧で見る。見せた回数を数える。"""
+        self.fill()
+        with self._lock:
+            s = self._load()
+            for x in s["stock"]:
+                x["shown"] += 1
+            self._save(s)
+            return [x["idea"] for x in s["stock"]]
+
+    def choose(self, idea_id: str) -> dict[str, Any]:
+        """ストックから選ぶ（採用）。外して作り足す。"""
+        with self._lock:
+            s = self._load()
+            at = next((i for i, x in enumerate(s["stock"]) if x["idea"]["id"] == idea_id), None)
+            if at is None:
+                raise KeyError(f"案 {idea_id} はストックにありません（取り下げたか、もう選んだ）")
+            taken = s["stock"].pop(at)["idea"]
+            self._save(s)
+        self.fill()
+        return taken
+
+    def next(self) -> dict[str, Any]:
+        """案を 1 本。ストックの先頭を渡し、作り足す。"""
+        self.fill()
+        return self.choose(self._load()["stock"][0]["idea"]["id"])
+
+    def _compose(self, s: dict[str, Any]) -> dict[str, Any]:
+        """案を 1 本作る（ストックに入れる前）。何本か作って選び、AI があれば整える。"""
+        weights = self._weights(s)
+        findings = sorted(s["findings"], key=lambda f: f["used"])
+        recent = set(s["recent"])
+        best = None
+        for _ in range(DRAFTS):
+            seed = combine(s["materials"], findings, weights)
+            liked = sum(math.log(weights.get(t, 1.0)) for _, t in seed["terms"]) / max(len(seed["terms"]), 1)
+            score = (0.5 * seed["novelty"] + 0.3 * math.tanh(liked)
+                     + (-1 if signature(seed) in recent else 0.2) + (0.1 if seed["slots"].get("finding") else 0))
+            if best is None or score > best[1]:
+                best = (seed, score)
+        seed = best[0]
+        text, source = render(seed), "engine"
+        polished = self._polish(seed, text)
+        if polished and _usable(polished, text):
+            text, source = polished.strip(), "ai"
+        return self._record(s, seed, text, source)
 
     def think(self, drafts: int = 4) -> dict[str, Any]:
         """その場でローカル LLM に考えさせる。AI が無ければ next() と同じ。"""
@@ -308,6 +372,8 @@ class Ideas:
             if idea is None:
                 raise KeyError(f"案 {idea_id} はありません（古い案は 200 件を超えると忘れます）")
             delta, idea["score"] = score - idea["score"], score
+            if score < 0:  # 不採用の案は、ストックにあれば取り下げる
+                s["stock"] = [x for x in s["stock"] if x["idea"]["id"] != idea_id]
             for pool, term in idea["terms"]:
                 if pool == "probes" or delta == 0:
                     continue

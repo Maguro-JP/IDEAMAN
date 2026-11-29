@@ -175,3 +175,41 @@ def test_vendor_copies_only_the_kit(tmp_path):
         out = tool / "vendor" / "idea_kit"
         assert (out / probe).exists() and (out / "VERSION").exists()
         assert not list(out.rglob("__pycache__")) and not list(out.rglob("*.test.ts"))
+
+
+def test_stock_is_kept_and_rebuilt_on_every_start(tmp_path):
+    from idea_kit.kit import STOCK
+
+    path = tmp_path / "s.json"
+    a = Ideas(path)
+    a.set_theme("予約", ["通知", "在庫", "締切"])
+    first = a.list()
+    assert len(first) == STOCK and len({i["id"] for i in first}) == STOCK
+    b = Ideas(path)  # 次の起動
+    r = b.start()
+    assert r["withdrawn"] == STOCK and r["stock"] == STOCK
+    assert not {i["id"] for i in b.list()} & {i["id"] for i in first}
+
+
+def test_chosen_rejected_stale_and_ignored_ideas_leave_the_stock():
+    from idea_kit.kit import MAX_SHOWN, STALE_HOURS, STOCK
+
+    clock = [1_800_000_000.0]
+    ideas = Ideas(now=lambda: clock[0])
+    ideas.set_theme("予約", ["通知", "在庫"])
+    listed = ideas.list()
+    assert ideas.choose(listed[0]["id"])["id"] == listed[0]["id"]
+    ideas.rate(listed[1]["id"], -1)
+    after = {i["id"] for i in ideas.list()}
+    assert len(after) == STOCK and not after & {listed[0]["id"], listed[1]["id"]}
+    with pytest.raises(KeyError):
+        ideas.choose(listed[1]["id"])
+
+    for _ in range(MAX_SHOWN - 1):  # after で 1 回見せている
+        ideas.list()
+    assert not {i["id"] for i in ideas.list()} & after  # 何度見せても選ばれない案は下げる
+
+    kept = {i["id"] for i in ideas.list()}
+    clock[0] += (STALE_HOURS + 1) * 3600
+    assert ideas.fill() >= 1
+    assert not {i["id"] for i in ideas.list()} & kept

@@ -1,4 +1,4 @@
-export { Ideas, cleanMaterial, cleanTitle, usablePolish, POLISH_SYSTEM, DRAFTS } from './ideas.ts';
+export { Ideas, cleanMaterial, cleanTitle, usablePolish, POLISH_SYSTEM, DRAFTS, STOCK, STALE_HOURS, MAX_SHOWN } from './ideas.ts';
 export type { IdeasOptions } from './ideas.ts';
 export { combine, render, signature, distance } from './combine.ts';
 export { anthropic, openAICompatible, fromEnv } from './ai.ts';

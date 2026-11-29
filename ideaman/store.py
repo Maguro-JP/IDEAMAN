@@ -13,7 +13,7 @@ import sqlite3
 import threading
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from .engine import rhythm
@@ -969,6 +969,24 @@ class Store:
         )
         self.conn.commit()
         return self.get(idea_id)
+
+    def withdraw_stock(self, older_than_hours: float | None = None) -> int:
+        """在庫を取り下げる。`older_than_hours` を渡すと、それより古いものだけ。
+
+        **起動したときは全部を取り下げて作り直す**（ユーザーの決めたこと）。
+        長く選ばれずに残った案も下げる。消しはしない——選定で残さなかった案と
+        同じ `verdict='kept'` にして、記録には残す。同じ組がまた作られるのは止めない。
+        """
+        # 期限を付けないときは「いまより後」を期限にして、全部を対象にする（文は組み立てない）。
+        hours = older_than_hours if older_than_hours is not None else -1.0
+        limit = (utcnow() - timedelta(hours=hours)).isoformat()
+        cur = self.conn.execute(
+            "UPDATE ideas SET verdict = 'kept' "
+            "WHERE state = 'unseen' AND verdict = 'chosen' AND created_at < ?",
+            (limit,),
+        )
+        self.conn.commit()
+        return cur.rowcount or 0
 
     def stock_count(self, domain: str | None = None) -> int:
         """出せる在庫の件数。

@@ -118,6 +118,8 @@ async def lifespan(app: FastAPI):
     app.state.store = store
     target = stock_size()
     if target > 0:
+        # 起動したら、在庫は必ず作り直す（前の起動の案は取り下げる）。
+        store.withdraw_stock()
         service.prefill(store, target)
 
     if not os.environ.get("IDEAMAN_TOKEN"):
