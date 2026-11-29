@@ -28,8 +28,12 @@ MAX_FINDINGS = 50
 MAX_IDEAS = 200
 #: ストックに持っておく案の数。
 STOCK = 5
-#: これより長くストックにいて選ばれない案は取り下げる（時間）。
-STALE_HOURS = 24
+#: これより長くストックにいて選ばれない案は取り下げる（時間）。鮮度を保つため短くする。
+STALE_HOURS = 2
+#: 外の情報（フィード）を取り直す間（分）。新しい話が入ったらストックを作り直す。
+REFRESH_MINUTES = 60
+#: これより古い外の話は案に使わない（時間）。
+FINDING_HOURS = 48
 #: 一覧に出してこの回数選ばれなかった案は取り下げる。
 MAX_SHOWN = 3
 
@@ -216,7 +220,8 @@ class Ideas:
                 if not material or any(x["title"] == title or (url and x.get("url") == url) for x in s["findings"]):
                     continue
                 s["findings"].insert(0, {"material": material, "title": title, "url": url,
-                                         "summary": (f.get("summary") or "")[:200], "used": 0})
+                                         "summary": (f.get("summary") or "")[:200], "used": 0,
+                                         "at": self._now()})
                 kept += 1
             s["findings"] = s["findings"][:MAX_FINDINGS]
             self._save(s)
@@ -233,7 +238,41 @@ class Ideas:
                 items += parse_feed(self._fetch(url).decode("utf-8", errors="replace"))
             except Exception as exc:  # オフライン、許可されていない、壊れたフィード
                 errors.append(f"{url}: {type(exc).__name__}")
-        return {"read": len(items), "kept": self.add_findings(items), "errors": errors}
+        kept = self.add_findings(items)
+        with self._lock:
+            s = self._load()
+            s["refreshed_at"] = self._now()
+            self._save(s)
+        return {"read": len(items), "kept": kept, "errors": errors}
+
+    def tick(self, feeds: Sequence[str] = ()) -> dict[str, Any]:
+        """定期的に呼ぶ。時間が来ていればフィードを読み直し、新しい話が入ったらストックを作り直す。"""
+        s = self._load()
+        refreshed = None
+        last = s.get("refreshed_at")
+        if feeds and (last is None or self._now() - last >= REFRESH_MINUTES * 60):
+            refreshed = self.refresh(feeds)
+            if refreshed["kept"]:
+                with self._lock:
+                    t = self._load()
+                    t["stock"] = []
+                    self._save(t)
+        return {"refreshed": refreshed, "withdrawn": self.fill()}
+
+    def auto(self, feeds: Sequence[str] = (), every_seconds: float = 300) -> Callable[[], None]:
+        """`tick` を裏の糸で回す（起動しっぱなしのツール用）。止める関数を返す。"""
+        stop = threading.Event()
+
+        def loop() -> None:
+            while not stop.is_set():
+                try:
+                    self.tick(feeds)
+                except Exception:
+                    pass  # 次の回に持ち越す
+                stop.wait(every_seconds)
+
+        threading.Thread(target=loop, daemon=True, name="idea_kit").start()
+        return stop.set
 
     # ---- 案 ----
     def _weights(self, s) -> dict[str, float]:
@@ -328,7 +367,11 @@ class Ideas:
     def _compose(self, s: dict[str, Any]) -> dict[str, Any]:
         """案を 1 本作る（ストックに入れる前）。何本か作って選び、AI があれば整える。"""
         weights = self._weights(s)
-        findings = sorted(s["findings"], key=lambda f: f["used"])
+        fresh = self._now() - FINDING_HOURS * 3600
+        findings = sorted(
+            (f for f in s["findings"] if f.get("at", fresh) >= fresh),
+            key=lambda f: (f["used"], -f.get("at", 0)),
+        )
         recent = set(s["recent"])
         best = None
         for _ in range(DRAFTS):

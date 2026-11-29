@@ -28,7 +28,8 @@ DEFAULT_STOCK = 5
 TICK_SECONDS = 60
 
 #: これより長く在庫にいて選ばれない案は取り下げる（時間）。拡張機能と同じ値。
-STALE_HOURS = 24
+#: 鮮度を保つため短くする（朝見たら昨日の案、にしない）。
+STALE_HOURS = 2
 
 #: 既定の配信時刻。1日に数回。ウザくならない程度。
 DEFAULT_SCHEDULE = "08:00,13:00,21:00"
@@ -133,6 +134,9 @@ class Worker:
             return
         if report.learned or report.found:
             log.info("覚えた語 %d、持ち帰った話 %d", len(report.learned), len(report.found))
+        if report.found:
+            # 新しい話が入ったら、在庫は作り直す（古い情報の案を出さない）。
+            self.store.withdraw_stock()
 
     def tick(self, now: datetime | None = None) -> None:
         """1周ぶんの仕事。"""

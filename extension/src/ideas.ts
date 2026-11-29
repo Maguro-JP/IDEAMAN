@@ -36,8 +36,15 @@ export const MAX_FINDINGS = 50;
 
 /** ストックに持っておく案の数。 */
 export const STOCK = 5;
-/** これより長くストックにいて選ばれない案は取り下げる（時間）。 */
-export const STALE_HOURS = 24;
+/**
+ * これより長くストックにいて選ばれない案は取り下げる（時間）。**鮮度を保つため短くする。**
+ * 起動しっぱなしでも、朝見たら昨日の案、にならないように。
+ */
+export const STALE_HOURS = 2;
+/** 外の情報（フィード）を取り直す間（分）。新しい話が入ったらストックを作り直す。 */
+export const REFRESH_MINUTES = 60;
+/** これより古い外の話は案に使わない（時間）。 */
+export const FINDING_HOURS = 48;
 /** 一覧に出してこの回数選ばれなかった案は取り下げる。 */
 export const MAX_SHOWN = 3;
 
@@ -58,7 +65,9 @@ interface State {
   /** 自分で覚えた語と、人が外した語（外した語は覚え直さない）。 */
   learned: string[];
   dropped: string[];
-  findings: Array<Finding & { used: number }>;
+  findings: Array<Finding & { used: number; at?: number }>;
+  /** 最後にフィードを読んだ時刻（ミリ秒）。 */
+  refreshedAt?: number;
   rated: Record<string, { sum: number; count: number }>;
   recent: string[];
   ideas: Record<string, { terms: Array<[string, string]>; score: number }>;
@@ -193,7 +202,7 @@ export class Ideas {
       if (!material) continue;
       if (s.findings.some((x) => x.title === title || (f.url && x.url === f.url))) continue;
       const summary = f.summary ? f.summary.slice(0, 200) : undefined;
-      s.findings.unshift({ material, title, url: f.url, summary, used: 0 });
+      s.findings.unshift({ material, title, url: f.url, summary, used: 0, at: this.#now().getTime() });
       kept++;
     }
     s.findings = s.findings.slice(0, MAX_FINDINGS);
@@ -208,7 +217,11 @@ export class Ideas {
    */
   async refresh(feeds: readonly string[], opts: { fetch?: typeof fetch } = {}) {
     const { findings, errors } = await readFeeds(feeds, opts);
-    return { kept: this.addFindings(findings), read: findings.length, errors };
+    const kept = this.addFindings(findings);
+    const s = this.#load();
+    s.refreshedAt = this.#now().getTime();
+    this.#save(s);
+    return { kept, read: findings.length, errors };
   }
 
   /**
@@ -242,6 +255,48 @@ export class Ideas {
     return withdrawn;
   }
 
+  /**
+   * 定期的に呼ぶ（起動しっぱなしのツール用）。時間が来ていればフィードを読み直し、
+   * **新しい話が入ったらストックを作り直す**。そのあと古い案を取り下げて作り足す。
+   */
+  async tick(feeds: readonly string[] = [], opts: { fetch?: typeof fetch } = {}) {
+    const s = this.#load();
+    const now = this.#now().getTime();
+    let refreshed: Awaited<ReturnType<Ideas['refresh']>> | undefined;
+    if (feeds.length && (!s.refreshedAt || now - s.refreshedAt >= REFRESH_MINUTES * 60_000)) {
+      refreshed = await this.refresh(feeds, opts);
+      if (refreshed.kept > 0) {
+        const t = this.#load();
+        t.stock = [];
+        this.#save(t);
+      }
+    }
+    const withdrawn = await this.fill();
+    return { refreshed, withdrawn };
+  }
+
+  /**
+   * `tick` を一定の間で回す。止める関数を返す。既定は 5 分ごと（フィードを読むのは
+   * `REFRESH_MINUTES` ごと）。ブラウザでもサーバーでも動く。
+   */
+  auto(feeds: readonly string[] = [], opts: { everyMs?: number; fetch?: typeof fetch } = {}): () => void {
+    let running = false;
+    const run = async () => {
+      if (running) return;
+      running = true;
+      try {
+        await this.tick(feeds, opts);
+      } catch {
+        // 次の回に持ち越す
+      } finally {
+        running = false;
+      }
+    };
+    const timer = setInterval(run, opts.everyMs ?? 5 * 60_000);
+    void run();
+    return () => clearInterval(timer);
+  }
+
   /** ストックを一覧で見る（アイデアのタブなど）。見せた回数を数える。 */
   async list(): Promise<Idea[]> {
     await this.fill();
@@ -272,7 +327,11 @@ export class Ideas {
   /** 案を 1 本作る（ストックに入れる前）。何本か作って選び、AI があれば整える。 */
   async #compose(s: State): Promise<Idea> {
     const weights = this.#weights(s);
-    const findings = [...s.findings].sort((a, b) => a.used - b.used);
+    // 古い話は使わない。新しい話、使った回数の少ない話を先に。
+    const fresh = this.#now().getTime() - FINDING_HOURS * 3_600_000;
+    const findings = s.findings
+      .filter((f) => (f.at ?? 0) >= fresh || f.at === undefined)
+      .sort((a, b) => a.used - b.used || (b.at ?? 0) - (a.at ?? 0));
     const recent = new Set(s.recent);
     let best: { seed: Seed; score: number } | undefined;
     for (let i = 0; i < DRAFTS; i++) {

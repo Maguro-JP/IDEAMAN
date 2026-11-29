@@ -82,7 +82,9 @@ def test_a_place_is_not_read_again_too_soon(store, theme):
         return RSS
 
     try:
-        for hours, expected in ((0, 1), (1, 1), (5, 1), (observe.REREAD_HOURS, 2), (7, 2)):
+        gap = observe.REREAD_HOURS
+        steps = ((0, 1), (gap * 0.25, 1), (gap * 0.9, 1), (gap, 2), (gap * 1.5, 2))
+        for hours, expected in steps:
             store_module.set_clock(lambda h=hours: start + timedelta(hours=h))
             observe.observe(store, fetch=counting)
             assert len(calls) == expected, hours
@@ -233,3 +235,29 @@ def test_the_exported_lexicon_has_no_template_the_others_cannot_fill():
     exported = connect.export_lexicon()
     assert all("finding" not in t["needs"] for t in exported["templates"])
     assert json.dumps(exported, ensure_ascii=False)
+
+
+def test_new_findings_rebuild_the_stock_and_old_ones_are_not_used(store, theme):
+    """新しい話が入ったら在庫を作り直す。古い話は案に使わない（鮮度）。"""
+    from ideaman.store import FINDING_HOURS
+    from ideaman.worker import STALE_HOURS
+
+    assert STALE_HOURS <= 3 and observe.REREAD_HOURS <= 1
+    service.prefill(store, 5, use_llm=False)
+    assert store.stock_count() >= 5
+    store.add_watch(theme.id, "rss", "https://example.com/feed")
+    monkey = observe.observe
+    try:
+        observe.observe = lambda s, **kw: monkey(s, fetch=fake_fetch, **kw)
+        Worker(store, stock=5, use_llm=False).look_around()
+    finally:
+        observe.observe = monkey
+    assert store.stock_count() == 0  # 作り直すために下げた
+
+    start = datetime.now(UTC)
+    try:
+        store_module.set_clock(lambda: start + timedelta(hours=FINDING_HOURS + 1))
+        assert store.findings(theme.id) == []
+        assert store.findings(theme.id, fresh_first=False)  # 記録には残る
+    finally:
+        store_module.set_clock(None)

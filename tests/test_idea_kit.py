@@ -213,3 +213,35 @@ def test_chosen_rejected_stale_and_ignored_ideas_leave_the_stock():
     clock[0] += (STALE_HOURS + 1) * 3600
     assert ideas.fill() >= 1
     assert not {i["id"] for i in ideas.list()} & kept
+
+
+def test_freshness_reread_rebuild_and_old_findings(tmp_path):
+    from idea_kit.kit import FINDING_HOURS, REFRESH_MINUTES, STALE_HOURS
+
+    clock = [1_800_000_000.0]
+    feed = [RSS]
+    reads = []
+
+    def fetch(url):
+        reads.append(url)
+        return feed[0]
+
+    ideas = Ideas(fetch=fetch, now=lambda: clock[0])
+    ideas.set_theme("予約", ["通知", "締切"])
+    ideas.start(["https://example.com/feed"])
+    before = {i["id"] for i in ideas.list()}
+    clock[0] += (REFRESH_MINUTES - 1) * 60
+    ideas.tick(["https://example.com/feed"])
+    assert len(reads) == 1  # 間をあけずには読まない
+    feed[0] = (
+        "<feed><entry><title>締切を前倒しにした開発チームの話</title>"
+        '<link href="https://example.com/d"/></entry></feed>'
+    ).encode()
+    clock[0] += 2 * 60
+    r = ideas.tick(["https://example.com/feed"])
+    assert len(reads) == 2 and r["refreshed"]["kept"] == 1
+    assert not {i["id"] for i in ideas.list()} & before  # 新しい話で作り直した
+    assert STALE_HOURS <= 3
+    clock[0] += (FINDING_HOURS + 1) * 3600
+    ideas.fill()
+    assert all(ideas.next()["template_id"] != "news_link" for _ in range(60))

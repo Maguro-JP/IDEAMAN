@@ -314,3 +314,44 @@ test('取り下げた案がまた作られるのは止めない（同じ組を�
   }
   assert.ok(texts.size > 1);
 });
+
+test('鮮度: 定期的にフィードを読み直し、新しい話が入ったらストックを作り直す', async () => {
+  const { REFRESH_MINUTES, STALE_HOURS, FINDING_HOURS } = await import('../src/index.ts');
+  let now = new Date('2026-11-29T07:00:00Z');
+  let feed = RSS;
+  let reads = 0;
+  const fake = (async () => {
+    reads++;
+    return new Response(feed, { status: 200 });
+  }) as unknown as typeof fetch;
+  const ideas = new Ideas({ now: () => now });
+  ideas.setTheme('予約', ['通知', '在庫', '締切']);
+  await ideas.start(['https://example.com/rss'], { fetch: fake });
+  const before = (await ideas.list()).map((i) => i.id);
+
+  now = new Date(now.getTime() + (REFRESH_MINUTES - 1) * 60_000);
+  await ideas.tick(['https://example.com/rss'], { fetch: fake });
+  assert.equal(reads, 1, '間をあけずに読み直した');
+
+  feed = ATOM; // 新しい話が来た
+  now = new Date(now.getTime() + 2 * 60_000);
+  const r = await ideas.tick(['https://example.com/rss'], { fetch: fake });
+  assert.equal(reads, 2);
+  assert.equal(r.refreshed?.kept, 1);
+  const after = (await ideas.list()).map((i) => i.id);
+  assert.ok(!after.some((id) => before.includes(id)), '新しい話が入ったのに前の案が残った');
+
+  assert.ok(STALE_HOURS <= 3, '取り下げまでが長すぎる（朝見たら昨日の案になる）');
+  now = new Date(now.getTime() + (FINDING_HOURS + 1) * 3_600_000);
+  await ideas.fill();
+  for (let i = 0; i < 60; i++) assert.notEqual((await ideas.next()).templateId, 'news_link', '古い話を使った');
+});
+
+test('auto: 一定の間で回り、止められる', async () => {
+  const ideas = new Ideas();
+  ideas.setTheme('予約', ['通知']);
+  const stop = ideas.auto([], { everyMs: 10 });
+  await new Promise((r) => setTimeout(r, 40));
+  stop();
+  assert.equal((await ideas.list()).length > 0, true);
+});

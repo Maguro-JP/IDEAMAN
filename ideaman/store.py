@@ -22,6 +22,9 @@ from .engine.combinator import IdeaSeed
 #: 見に行く先の種類。ディレクトリ（コード）、RSS / Atom、arXiv の検索。
 WATCH_KINDS = ("dir", "rss", "arxiv")
 
+#: これより古い外の話は案に使わない（時間）。拡張機能と同じ値。
+FINDING_HOURS = 48
+
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 INDEXES_PATH = Path(__file__).resolve().parent / "indexes.sql"
 
@@ -850,6 +853,9 @@ class Store:
         ).fetchall()
         found = [dict(r) for r in rows]
         if fresh_first:
+            # 案に使うとき: 古い話は使わない。使った回数の少ない話、新しい話を先に。
+            limit = (utcnow() - timedelta(hours=FINDING_HOURS)).isoformat()
+            found = [f for f in found if f["created_at"] >= limit]
             found.sort(key=lambda f: (f["used_count"], -f["id"]))
         return found
 

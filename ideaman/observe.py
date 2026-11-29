@@ -32,8 +32,9 @@ from .store import Store, utcnow
 
 log = logging.getLogger(__name__)
 
-#: 同じ先を読み直すまでの間（時間）。フィードの持ち主に迷惑をかけない。
-REREAD_HOURS = 6
+#: 同じ先を読み直すまでの間（時間）。鮮度のため 1 時間ごと。これより短くは
+#: しない（フィードの持ち主に迷惑をかけない）。
+REREAD_HOURS = 1
 
 #: 1 回に覚える語の上限。**一度に増やすと、材料が読んだ場所の語で埋まる。**
 LEARN_PER_READ = 3
