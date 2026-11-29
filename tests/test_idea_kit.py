@@ -245,3 +245,27 @@ def test_freshness_reread_rebuild_and_old_findings(tmp_path):
     clock[0] += (FINDING_HOURS + 1) * 3600
     ideas.fill()
     assert all(ideas.next()["template_id"] != "news_link" for _ in range(60))
+
+
+def test_stock_is_topped_up_after_any_choice_or_rejection(tmp_path):
+    """採用でも不採用でも、減ったらすぐ作り足す（どの操作のあとも本数は同じ）。"""
+    from idea_kit.kit import STOCK
+
+    path = tmp_path / "s.json"
+    ideas = Ideas(path)
+    ideas.set_theme("予約", ["通知", "在庫", "締切"])
+    ideas.start()
+
+    def count():
+        return len(json.loads(path.read_text(encoding="utf-8"))["stock"])
+
+    assert count() == STOCK
+    for i in range(20):
+        a, b = ideas.list()[:2]
+        if i % 3 == 0:
+            ideas.choose(a["id"])
+        elif i % 3 == 1:
+            ideas.rate(b["id"], -1)
+        else:
+            ideas.next()
+        assert count() == STOCK, f"{i} 回目のあとに減ったまま"

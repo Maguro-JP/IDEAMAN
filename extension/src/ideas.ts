@@ -6,7 +6,7 @@
  *   ideas.learnFrom([いま開いているコード]);           // 語を自分で覚える
  *   ideas.addFindings([{ title: 'フィードの見出し', url }]); // 外の話を持ち込む
  *   const idea = await ideas.next();                    // { text, title, about, reference }
- *   ideas.rate(idea.id, 1);                             // 評価で育つ
+  *   await ideas.rate(idea.id, 1);                           // 評価で育つ
  *
  * 守っていること（IDEAMAN の Python 版と同じ）:
  * - AI が無くても、鍵が無くても動く。AI は文を整えるだけで、落ちても型のまま出す
@@ -420,8 +420,11 @@ export class Ideas {
     };
   }
 
-  /** 評価（1 / 0 / -1）。その案に使った語の重みが動き、次の案に効く。 */
-  rate(id: string, score: -1 | 0 | 1): void {
+  /**
+   * 評価（1 / 0 / -1）。その案に使った語の重みが動き、次の案に効く。
+   * 不採用（-1）の案はストックから取り下げ、**減った分はすぐ作り足す**。
+   */
+  async rate(id: string, score: -1 | 0 | 1): Promise<void> {
     if (![-1, 0, 1].includes(score)) throw new RangeError('評価は 1 / 0 / -1 のどれかです');
     const s = this.#load();
     const idea = s.ideas[id];
@@ -438,6 +441,7 @@ export class Ideas {
       else if (delta !== 0) r.count += 1;
     }
     this.#save(s);
+    await this.fill();
   }
 
   #weights(s: State): Record<string, number> {

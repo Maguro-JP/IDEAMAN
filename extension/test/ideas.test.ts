@@ -129,7 +129,7 @@ test('評価が次の案に効く（好いた材料が多く出る。何度か�
     before += await count();
     for (let i = 0; i < 40; i++) {
       const idea = await ideas.next();
-      ideas.rate(idea.id, idea.about.material === '請求' ? 1 : -1);
+      await ideas.rate(idea.id, idea.about.material === '請求' ? 1 : -1);
     }
     after += await count();
   }
@@ -143,7 +143,7 @@ test('状態は渡した置き場に残り、作り直しても続きから。�
   const idea = await a.next();
   const b = new Ideas({ storage });
   assert.deepEqual(b.theme.materials, ['通知']);
-  b.rate(idea.id, 1);
+  await b.rate(idea.id, 1);
   storage.setItem('ideaman.state.v1', '{こわれている');
   const c = new Ideas({ storage });
   assert.ok((await c.next()).text);
@@ -151,11 +151,11 @@ test('状態は渡した置き場に残り、作り直しても続きから。�
   assert.ok((await new Ideas({ storage: full }).next()).text);
 });
 
-test('材料にならない文や記号は受けない', () => {
+test('材料にならない文や記号は受けない', async () => {
   const ideas = new Ideas();
   ideas.setTheme('予約', ['通知', '締切をどうするか決めきれていない', 'a b', '{x}', '']);
   assert.deepEqual(ideas.theme.materials, ['通知']);
-  assert.throws(() => ideas.rate('i999', 1), /ありません/);
+  await assert.rejects(ideas.rate('i999', 1), /ありません/);
 });
 
 test('Claude API の呼び方（ブラウザのときだけ見出しを足す。失敗の本文は出さない）', async () => {
@@ -280,7 +280,7 @@ test('ストック: 選んだ案は外れて作り足し、不採用の案は取
   const list = await ideas.list();
   const taken = await ideas.choose(list[0]!.id);
   assert.equal(taken.id, list[0]!.id);
-  ideas.rate(list[1]!.id, -1);
+  await ideas.rate(list[1]!.id, -1);
   const after = await ideas.list();
   assert.equal(after.length, STOCK);
   assert.ok(!after.some((i) => i.id === list[0]!.id || i.id === list[1]!.id));
@@ -310,7 +310,7 @@ test('取り下げた案がまた作られるのは止めない（同じ組を�
   for (let i = 0; i < 40; i++) {
     const [x] = await ideas.list();
     texts.add(x!.text);
-    ideas.rate(x!.id, -1);
+    await ideas.rate(x!.id, -1);
   }
   assert.ok(texts.size > 1);
 });
@@ -354,4 +354,21 @@ test('auto: 一定の間で回り、止められる', async () => {
   await new Promise((r) => setTimeout(r, 40));
   stop();
   assert.equal((await ideas.list()).length > 0, true);
+});
+
+test('採用でも不採用でも、減ったらすぐ作り足す（どの操作のあとも本数は同じ）', async () => {
+  const { STOCK } = await import('../src/index.ts');
+  const storage = new Mem();
+  const ideas = new Ideas({ storage });
+  ideas.setTheme('予約', ['通知', '在庫', '締切']);
+  const count = () => (JSON.parse(storage.getItem('ideaman.state.v1') as string).stock as unknown[]).length;
+  await ideas.start();
+  assert.equal(count(), STOCK);
+  for (let i = 0; i < 20; i++) {
+    const [a, b] = await ideas.list();
+    if (i % 3 === 0) await ideas.choose(a!.id);
+    else if (i % 3 === 1) await ideas.rate(b!.id, -1);
+    else await ideas.next();
+    assert.equal(count(), STOCK, `${i} 回目のあとに減ったまま`);
+  }
 });

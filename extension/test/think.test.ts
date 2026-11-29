@@ -79,7 +79,7 @@ test('ほかのツールからは Ideas.think() で同じ機能を使える。AI
   const idea = await ideas.think({ drafts: 3 });
   assert.equal(idea.source, 'ai');
   assert.ok(idea.firstStep && idea.thought);
-  ideas.rate(idea.id, 1);
+  await ideas.rate(idea.id, 1);
   const plain = await new Ideas().think();
   assert.equal(plain.source, 'engine');
 });

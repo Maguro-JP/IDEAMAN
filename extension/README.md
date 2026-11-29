@@ -22,7 +22,7 @@ ideas.addFindings([{ title: 'フィードの見出し', url: 'https://...' }]); 
 
 const idea = await ideas.next();
 // { id, text, title: '通知の失敗したときの挙動', about: { theme, material, aspect, from }, reference }
-ideas.rate(idea.id, 1);           // 1 / 0 / -1。次の案に効く
+await ideas.rate(idea.id, 1);     // 1 / 0 / -1。次の案に効く
 ```
 
 ## ストック
@@ -31,7 +31,7 @@ ideas.rate(idea.id, 1);           // 1 / 0 / -1。次の案に効く
 await ideas.start(['https://example.com/feed.xml']); // 起動したら必ず呼ぶ。ストックを作り直す
 const list = await ideas.list();     // ストック（既定 5 本）。アイデアのタブなどに並べる
 const picked = await ideas.choose(list[0].id);  // 選ぶと外れて、作り足す
-ideas.rate(list[1].id, -1);          // 不採用はストックから取り下げる
+await ideas.rate(list[1].id, -1);    // 不採用は取り下げ、減った分はすぐ作り足す
 ```
 
 2 時間選ばれない案と、一覧に 3 回出して選ばれない案も取り下げます。

@@ -428,6 +428,7 @@ class Ideas:
                 r["sum"] += delta
                 r["count"] += 1
             self._save(s)
+        self.fill()  # 不採用で取り下げても、減った分はすぐ作り足す
 
     def _polish(self, seed: dict, text: str) -> str | None:
         if self.complete is None:
