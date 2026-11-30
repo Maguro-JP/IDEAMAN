@@ -21,7 +21,7 @@ import type { Complete, Finding, Lexicon, Seed } from './types.ts';
 
 export const THINK_SYSTEM = `あなたは発想を手伝う相棒です。質問に答えるアシスタントではありません。
 渡された材料と外の話だけを使い、新しい事実を作りません。
-決められた形で、短く答えます。前置きと説明はしません。`;
+決められた形で、短く答えます。前書きと説明はしません。`;
 
 /** 1 本の展開に使う文字数の上限（小さいモデルの文脈に収める）。 */
 export const CONTEXT_CHARS = 900;

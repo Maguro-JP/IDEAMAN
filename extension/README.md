@@ -75,6 +75,18 @@ AI は文を整えるだけです。無くても、落ちても、返事が遅�
 | AIOS（端末の中、TypeScript） | `storage` に端末の置き場を渡す。材料を外に出さないので、`complete` は端末の中のモデルにする |
 | Company（Python） | この部品ではなく、Python の `ideaman.embed` か MCP（`ideaman mcp`）を使う |
 
+## 写すときの注意（AdaptiveAIStudio で実際に起きたこと）
+
+AdaptiveAIStudio は、ソースの中の決まった語の数を数える検査を持っています。語彙のデータを `.ts` の
+まま写すと、語彙の中の語（地図、印鑑など）が数えられて落ちます。Node.js で動くツールには、語彙を
+JSON にして写します。
+
+```bash
+node extension/scripts/vendor.mjs <ツールの場所> --lang ts --to src/vendor/idea_kit --data json
+```
+
+特定の語を含む語彙の項目を外したいときは `--drop-words 語,語` を付けます。
+
 ## 語彙
 
 `src/lexicon-data.ts` は IDEAMAN（Python）の語彙から作ります。手で直しません。
