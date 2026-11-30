@@ -92,7 +92,9 @@ def load_mechanisms(path: Path | None = None) -> tuple[Term, ...]:
         Term(
             term=item["subject"],
             domains=tuple(item.get("domains") or ()),
-            how=str(item["how"]).strip().rstrip("。"),
+            # `short` は、長い一文を読んで縮めたもの（あれば、そちらを出す）。
+            # 元の一文は `how` に残す——出典と突き合わせられるように。
+            how=str(item.get("short") or item["how"]).strip().rstrip("。"),
             source=item.get("source", ""),
             aspect=item.get("aspect", ""),
         )

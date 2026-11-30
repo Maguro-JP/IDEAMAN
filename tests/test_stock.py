@@ -132,3 +132,32 @@ def test_the_same_template_is_not_served_twice_in_a_row(tmp_path):
             assert all(a != b for a, b in pairs), served
         finally:
             store.close()
+
+
+def test_stock_is_rebuilt_on_start_and_stale_ideas_are_withdrawn(store):
+    """起動したら在庫は作り直す。長く選ばれない案は取り下げる。また出るのは止めない。"""
+    from datetime import UTC, datetime, timedelta
+
+    from ideaman import store as store_module
+    from ideaman.worker import STALE_HOURS, Worker
+
+    start = datetime(2026, 11, 29, tzinfo=UTC)
+    try:
+        store_module.set_clock(lambda: start)
+        service.prefill(store, 5, use_llm=False)
+        old = store.stock_count()
+        assert old >= 5
+        assert store.withdraw_stock() == old and store.stock_count() == 0
+        service.prefill(store, 5, use_llm=False)
+        assert store.stock_count() >= 5
+
+        store_module.set_clock(lambda: start + timedelta(hours=STALE_HOURS + 1))
+        Worker(store, stock=5, use_llm=False).think()
+        fresh = store.conn.execute(
+            "SELECT count(*) FROM ideas WHERE state='unseen' AND verdict='chosen' "
+            "AND created_at < ?", ((start + timedelta(hours=1)).isoformat(),)
+        ).fetchone()[0]
+        assert fresh == 0  # 古い在庫は残っていない
+        assert store.stock_count() >= 5  # 作り足した
+    finally:
+        store_module.set_clock(None)

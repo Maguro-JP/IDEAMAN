@@ -143,7 +143,9 @@ def test_every_template_can_be_rendered():
     seen = set()
     for seed in range(500):
         for materials in (["通知"], []):
-            idea_seed = combine(materials=materials, seed=seed)
+            # 外から持ち帰った話があるときだけ選ばれる型もある（test_observe で見る）
+            found = [("通知", "通知の出し方を見直した話", "https://example.com/a")]
+            idea_seed = combine(materials=materials, seed=seed, findings=found)
             text = templates.render(idea_seed, lexicon)
             assert text and "{" not in text
             seen.add(idea_seed.template_id)

@@ -431,9 +431,11 @@ python -m ideaman.bots.discord_bot
 ### Claude から（MCP）
 
 ```bash
-pip install -e ".[mcp]"
-claude mcp add ideaman -- python -m ideaman.mcp_server
+claude mcp add ideaman -- python -m ideaman mcp
 ```
+
+追加の依存は要らない（`mcp` の SDK が入っていれば
+`python -m ideaman.mcp_server` でも同じ道具が出る）。
 
 Claude に「何か良いアイデアない?」と聞くと、Claude 自身の思考に加えて
 **IDEAMAN が溜めた考えを見に行く**。会話の中で「これ良いね」と言えば
@@ -453,11 +455,38 @@ Claude に「何か良いアイデアない?」と聞くと、Claude 自身の�
 `ideaman_register_theme` でその部品名を登録しておくと、以後の
 `ideaman_receive_idea` がその課題の上に着地するようになる。
 
-## LLM 仕上げ（任意）
+### ほかの道具から（AdaptiveAIStudio、Company、AIOS）
 
 ```bash
-.venv/bin/pip install -e ".[llm]"
+ideaman connect      # 登録簿に自分の口を書く。相手が見つけて起こす
+ideaman export --out lexicon.json   # 語彙・文型・仕組みを JSON で書き出す
+```
+
+`connect` は、同じ作者の道具どうしが使う登録簿（`services.json`）に
+「IDEAMAN の MCP はこう起こす」を書く。Company は次の起動で相手の一覧に
+出し、AdaptiveAIStudio は設定があればそこにも足す。常駐している Web を
+使わせたいときは `--url http://127.0.0.1:8000`（`POST /mcp`）。
+どの道具でどう使うかは [docs/integration.md](docs/integration.md)。
+
+## LLM 仕上げ（任意）
+
+IDEAMAN はアイデアを作る基盤ツールで、特定の AI に依存しません。
+どの AI を使うかは `IDEAMAN_LLM` で切り替えます。既定は `auto` で、
+**ローカル LLM を第一にし、動いていなければ Anthropic、無ければ
+オフラインの型に落ちます**。Anthropic は選択肢の 1 つです。新しい AI
+は窓口（`ideaman/llm.py`）に足すだけで選べるようになります。
+
+```bash
+# ローカル LLM を使う（Ollama を動かしておく。模型を 1 つ入れておく）
+export IDEAMAN_LLM=local
+# 場所や模型を変えるときだけ
+export IDEAMAN_LOCAL_URL=http://localhost:11434
+export IDEAMAN_LOCAL_MODEL=llama3
+
+# Claude だけを使うとき
+export IDEAMAN_LLM=anthropic
 export ANTHROPIC_API_KEY=...
+# .venv/bin/pip install -e ".[llm]" が要る
 ```
 
 有効にすると `source` が `llm` になる。無ければ `engine` のまま動き続ける。
@@ -466,6 +495,20 @@ LLM は**オプション**であって前提ではない。
 仕上がりは**そのまま採用しません**。前置き・箇条書き・思考のタグが混ざって
 いたり、元より大幅に長くなっていたら、素のテンプレート出力に戻します
 （`refiner.usable()`）。判定できないものは受け入れない側に倒しています。
+
+使えるかどうかは `ideaman llm` で確かめられます。選ばれた AI と、各
+バックエンドの状態を出します。サーバーが動いていないときは、黙って
+オフラインの型に落ちます（壊れません）。ローカル LLM は追加の依存を
+要りません（標準ライブラリだけ）。
+
+### 常駐アプリとして動かす
+
+ウェブ公開より先に、常駐ワーカーとローカルでの動きを固めています。
+`ideaman worker` が裏で考え続け、在庫を保ち、時刻が来たら配ります。
+ローカル LLM を第一にするので、手元のサーバーが動いていればそのまま
+使われ、止まっていれば Anthropic（キーがあれば）かオフラインに落ちます。
+ウェブ公開は、サーバーで LLM を動かしてアイデアを作る設計で公開する
+ものですが、予算と時間的に厳しいので今は未着手です。
 
 ## 設定
 
@@ -477,8 +520,16 @@ LLM は**オプション**であって前提ではない。
 | `IDEAMAN_EMBED_WORKER` | `0` | `1` で Web と同じプロセスでワーカーを回す（1台に載せるとき用） |
 | `IDEAMAN_SCAN_ROOT` | （未設定） | Web からディレクトリを読ませてよい場所。**未設定なら Web からは読めない** |
 | `IDEAMAN_TOKEN` | （未設定） | 設定すると Web 全体に鍵が掛かる。**公開する場所で動かすなら必須**（ASCII で） |
-| `ANTHROPIC_API_KEY` | — | あれば LLM 仕上げが有効になる |
+| `IDEAMAN_API_URL` / `IDEAMAN_API_KEY` / `IDEAMAN_API_MODEL` | — | API で呼ぶ AI（OpenAI 互換の chat completions）。3 つそろうと使える。追加の依存は要らない |
+| `ANTHROPIC_API_KEY` | — | Claude API の鍵。**FX など、ほかのリポジトリと同じ名前**（鍵は 1 つを使い回せる）。`pip install -e ".[llm]"` が要る |
+| `IDEAMAN_ANTHROPIC_MODEL` | `claude-opus-5` | Claude のモデルを変えるとき |
+| `IDEAMAN_LLM` | `auto` | 使う AI。`auto` はローカル LLM を第一にし、動いていなければ API、Anthropic、無ければオフライン。`local` で手元のサーバーだけ、`api` で上の API だけ、`anthropic` で Claude だけ、`off` で LLM 無し |
+| `IDEAMAN_LOCAL_URL` | `http://localhost:11434` | ローカル LLM サーバーの場所 |
+| `IDEAMAN_LOCAL_MODEL` | （未設定） | ローカル LLM の模型。未設定ならサーバーの先頭のものを使う |
 | `DISCORD_BOT_TOKEN` / `DISCORD_CHANNEL_ID` | — | Discord Bot 用 |
+
+値は環境変数で渡すか、起動する場所の `.env` に書く（`.env.example` を写す。`.env` はリポジトリに入らない）。
+もう環境変数にある値は `.env` で上書きされない。いまの状態は `ideaman llm` で見られる。
 
 ## API
 

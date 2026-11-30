@@ -10,8 +10,8 @@
 from __future__ import annotations
 
 import logging
-import os
 
+from . import llm
 from .store import Idea, Store
 
 log = logging.getLogger(__name__)
@@ -116,45 +116,38 @@ def solo_bar(store: Store) -> float:
     return sum(history) / len(history)
 
 
-def _llm_pick(chain: list[Idea], want: int) -> list[int] | None:
-    """Claude に選ばせる。使えない・失敗したら None を返して指標に譲る。"""
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        return None
-    try:
-        import anthropic
-    except ImportError:
-        return None
+def _pick_system(want: int) -> str:
+    """連鎖から選ばせるときの指示。Anthropic とローカル LLM で同じ文を使う。"""
+    return (
+        "あなたは発想の目利きです。与えられたのは一つの思考の連鎖です。"
+        "この中から、行き詰まった人に見せたときに一番きっかけになりそうな"
+        f"ものを {want} つ選んでください。\n"
+        "基準: 意外さ、具体的に動き出せること、既視感がないこと。\n"
+        "出力は選んだ番号だけをカンマ区切りで。説明は不要です（例: 3,5）。"
+    )
 
+
+def _parse_pick(text: str, chain: list[Idea], want: int) -> list[int] | None:
+    """「3,5」のような答えを、連鎖の中の ID の一覧にする。読めなければ None。"""
+    picked = []
+    for chunk in text.replace(" ", "").split(","):
+        if chunk.isdigit() and 1 <= int(chunk) <= len(chain):
+            picked.append(chain[int(chunk) - 1].id)
+    return picked[:want] or None
+
+
+def _llm_pick(chain: list[Idea], want: int) -> list[int] | None:
+    """LLM に選ばせる。使えない・失敗したら None を返して指標に譲る。
+
+    どの AI を使うかは `llm` が決める（既定はローカル LLM を第一にし、
+    動いていなければ Anthropic、無ければ指標）。"""
     listing = "\n".join(f"{i + 1}. {idea.text}" for i, idea in enumerate(chain))
-    try:
-        client = anthropic.Anthropic()
-        response = client.messages.create(
-            model="claude-opus-5",
-            max_tokens=256,
-            system=(
-                "あなたは発想の目利きです。与えられたのは一つの思考の連鎖です。"
-                "この中から、行き詰まった人に見せたときに一番きっかけになりそうな"
-                f"ものを {want} つ選んでください。\n"
-                "基準: 意外さ、具体的に動き出せること、既視感がないこと。\n"
-                "出力は選んだ番号だけをカンマ区切りで。説明は不要です（例: 3,5）。"
-            ),
-            thinking={"type": "disabled"},
-            output_config={"effort": "low"},
-            messages=[{"role": "user", "content": listing}],
-        )
-        if response.stop_reason == "refusal":
-            return None
-        text = "".join(
-            b.text for b in response.content if b.type == "text"
-        ).strip()
-        picked = []
-        for chunk in text.replace(" ", "").split(","):
-            if chunk.isdigit() and 1 <= int(chunk) <= len(chain):
-                picked.append(chain[int(chunk) - 1].id)
-        return picked[:want] or None
-    except Exception:
-        log.warning("LLM による選別に失敗したので指標で選ぶ", exc_info=True)
+    text = llm.complete(
+        _pick_system(want), listing, max_tokens=256, thinking="disabled"
+    )
+    if text is None:
         return None
+    return _parse_pick(text, chain, want)
 
 
 def _pick_distinct(

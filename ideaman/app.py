@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import os
 import secrets
@@ -14,10 +15,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import harvest, service
+from . import harvest, port, service
 from .doctor import questionable_materials
 from .engine.lexicon import all_domains, default_lexicon
 from .store import Store
@@ -109,10 +111,15 @@ class MaterialsRequest(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """起動時に保管庫を開き、在庫を用意しておく。"""
+    from . import envfile
+
+    envfile.load()
     store = Store()
     app.state.store = store
     target = stock_size()
     if target > 0:
+        # 起動したら、在庫は必ず作り直す（前の起動の案は取り下げる）。
+        store.withdraw_stock()
         service.prefill(store, target)
 
     if not os.environ.get("IDEAMAN_TOKEN"):
@@ -204,6 +211,30 @@ def _theme_dict(store: Store, theme) -> dict:
     }
 
 
+@app.post("/mcp", include_in_schema=False)
+async def mcp_endpoint(request: Request, store: Store = Depends(get_store)) -> Response:
+    """ほかの道具が MCP として呼ぶ口（追加依存なし。中身は `port.py`）。
+
+    1 回の POST に 1 通。`IDEAMAN_TOKEN` があれば、ほかの API と同じ鍵が要る
+    （上の `require_token` を通る）。**公開の場所で動く前提なので、任意の
+    パスを読ませる `scan_path` はここでは出さない**（`local=False`）。
+    """
+    try:
+        message = json.loads(await request.body())
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        reply = port.error_reply(None, port.PARSE_ERROR, "JSON として読めません")
+        return JSONResponse(reply, status_code=400)
+    if isinstance(message, list):
+        reply = port.error_reply(
+            None, port.INVALID_REQUEST, "1 回の POST には 1 通だけ送ってください"
+        )
+        return JSONResponse(reply, status_code=400)
+    reply = await run_in_threadpool(port.handle, message, store, local=False)
+    if reply is None:
+        return Response(status_code=202)
+    return JSONResponse(reply)
+
+
 @app.get("/", include_in_schema=False)
 def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
@@ -217,6 +248,23 @@ def take_idea(
     """溜まっている考えを1つ受け取る。在庫が空ならその場で考える。"""
     idea = service.receive_idea(store, domain=domain)
     return idea.to_dict()
+
+
+@app.post("/api/think")
+def think_now(
+    drafts: int = Query(4, ge=1, le=8, description="考える案の数"),
+    store: Store = Depends(get_store),
+) -> dict:
+    """その場で考えさせて 1 つ受け取る（ローカル LLM が第一）。AI が無ければ型のまま。
+
+    `why`（根拠）と `first_step`（最初の一手）が付く。中身は MCP の
+    `ideaman_think_now` と同じ。
+    """
+    import json as _json
+
+    from . import tools
+
+    return _json.loads(tools.think_now(store, drafts))
 
 
 @app.post("/api/idea/{idea_id}/rate")

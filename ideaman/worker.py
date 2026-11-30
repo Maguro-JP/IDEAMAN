@@ -27,6 +27,10 @@ DEFAULT_STOCK = 5
 #: 何秒ごとに「時間が来たか」を確認するか。
 TICK_SECONDS = 60
 
+#: これより長く在庫にいて選ばれない案は取り下げる（時間）。拡張機能と同じ値。
+#: 鮮度を保つため短くする（朝見たら昨日の案、にしない）。
+STALE_HOURS = 2
+
 #: 既定の配信時刻。1日に数回。ウザくならない程度。
 DEFAULT_SCHEDULE = "08:00,13:00,21:00"
 
@@ -96,7 +100,8 @@ class Worker:
         self.channel = channel
 
     def think(self) -> int:
-        """在庫を保つ。新しく考えた数を返す。"""
+        """在庫を保つ。長く選ばれない案は取り下げてから補う。新しく考えた数を返す。"""
+        self.store.withdraw_stock(older_than_hours=STALE_HOURS)
         made = service.prefill(self.store, self.stock, use_llm=self.use_llm)
         if made:
             log.info("%d 件考えた（在庫 %d）", made, self.store.stock_count())
@@ -118,13 +123,30 @@ class Worker:
         deliver_all(self.notifiers, idea)
         return True
 
+    def look_around(self) -> None:
+        """時間の来ている先を見に行く（コードとフィード）。落ちても考え続ける。"""
+        from . import observe
+
+        try:
+            report = observe.observe(self.store)
+        except Exception:
+            log.exception("見に行く途中で落ちた。考えるのは続ける")
+            return
+        if report.learned or report.found:
+            log.info("覚えた語 %d、持ち帰った話 %d", len(report.learned), len(report.found))
+        if report.found:
+            # 新しい話が入ったら、在庫は作り直す（古い情報の案を出さない）。
+            self.store.withdraw_stock()
+
     def tick(self, now: datetime | None = None) -> None:
         """1周ぶんの仕事。"""
+        self.look_around()
         self.think()
         self.maybe_deliver(now)
 
     def run(self, tick_seconds: int = TICK_SECONDS) -> None:
-        """止められるまで回り続ける。"""
+        """止められるまで回り続ける。起動したら在庫を作り直す。"""
+        self.store.withdraw_stock()
         log.info(
             "ワーカー開始（在庫 %d, 配信 %s）",
             self.stock,

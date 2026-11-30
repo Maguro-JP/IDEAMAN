@@ -250,6 +250,7 @@ def combine(
     inherit_count: int = 0,
     materials: Sequence[str] = (),
     mood: str | None = None,
+    findings: Sequence[tuple[str, str, str]] = (),
 ) -> IdeaSeed:
     """語彙を衝突させて `IdeaSeed` を1つ作る。
 
@@ -266,6 +267,9 @@ def combine(
             **これが有益さの源**。汎用の概念だけを衝突させても宙に浮いた
             警句にしかならないので、片方をユーザー自身の語にする。
             空のときは material を使わないテンプレートに限定される。
+        findings: 外から持ち帰った話。`(材料, 題, 場所)` の並び。**その材料に
+            触れている話だけ**が入っている前提で、話を引いたら材料もそれに
+            合わせる（関係の無い話を当てない）。空なら、話を使う型は選ばれない。
         mood: この思考の気分。**連鎖に属する**もので、呼び出し側（`service`）が
             連鎖の始まりに決めて最後まで渡す。省略するとその場で引く。
 
@@ -297,6 +301,12 @@ def combine(
         candidates = [t for t in candidates if "mechanism" not in t.needs] or [
             t for t in lexicon.templates if "mechanism" not in t.needs
         ]
+    # 話は、材料に結び付いたものしか使えない。
+    findings = [f for f in findings if f[0] in materials]
+    if not findings:
+        candidates = [t for t in candidates if "finding" not in t.needs] or [
+            t for t in lexicon.templates if "finding" not in t.needs
+        ]
     template: Template = rng.choice(candidates)
 
     usable_pools = {
@@ -320,7 +330,16 @@ def combine(
     # あとの抽選から除外できる。これをしないと「通知と通知は、例外の扱いだけ
     # 見れば同じではないか」「待ち時間を作り直すとしたら、待ち時間はどうなるか」
     # が出る（3000件中32件で実際に出ていた）。
-    if "material" in template.needs:
+    if "finding" in template.needs:
+        # 話を先に決め、材料はその話が触れている語にする。先頭ほど
+        # まだ使っていない話なので、前のほうから引く。
+        at = min(rng.randrange(len(findings)), rng.randrange(len(findings)))
+        material, title, url = findings[at]
+        slots["finding"] = title
+        slots["finding_url"] = url
+        slots["material"] = material
+        used.append(("materials", material))
+    elif "material" in template.needs:
         kept = take_carried("materials")
         chosen = kept or _weighted_choice(
             rng, tuple(Term(term=m) for m in materials), weights

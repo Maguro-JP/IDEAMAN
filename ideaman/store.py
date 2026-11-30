@@ -13,11 +13,17 @@ import sqlite3
 import threading
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from .engine import rhythm
 from .engine.combinator import IdeaSeed
+
+#: 見に行く先の種類。ディレクトリ（コード）、RSS / Atom、arXiv の検索。
+WATCH_KINDS = ("dir", "rss", "arxiv")
+
+#: これより古い外の話は案に使わない（時間）。拡張機能と同じ値。
+FINDING_HOURS = 48
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 INDEXES_PATH = Path(__file__).resolve().parent / "indexes.sql"
@@ -203,7 +209,7 @@ def _reference_of(row: sqlite3.Row) -> str:
         slots = json.loads(row["seed_json"]).get("slots") or {}
     except (ValueError, AttributeError):
         return ""
-    url = slots.get("mechanism_source") or ""
+    url = slots.get("mechanism_source") or slots.get("finding_url") or ""
     return url if isinstance(url, str) and url.startswith("https://") else ""
 
 
@@ -318,6 +324,7 @@ class Store:
             "thought_state": [
                 ("mood", "TEXT NOT NULL DEFAULT ''"),
             ],
+            "findings": [("summary", "TEXT")],
         }
         for table, columns in additions.items():
             existing = {
@@ -781,6 +788,136 @@ class Store:
         ).fetchall()
         return [_row_to_idea(r) for r in rows]
 
+    # ---- 見に行く先と、持ち帰ったもの -------------------------------------
+
+    def add_watch(self, theme_id: int, kind: str, location: str) -> bool:
+        """見に行く先を足す。もうあれば False。"""
+        if kind not in WATCH_KINDS:
+            raise ValueError(f"見に行く先の種類は {' / '.join(WATCH_KINDS)} のどれかです: {kind}")
+        location = location.strip()
+        if not location:
+            raise ValueError("見に行く先が空です")
+        cur = self.conn.execute(
+            "INSERT OR IGNORE INTO watches (theme_id, kind, location) VALUES (?, ?, ?)",
+            (theme_id, kind, location),
+        )
+        self.conn.commit()
+        return bool(cur.rowcount)
+
+    def drop_watch(self, theme_id: int, location: str) -> int:
+        cur = self.conn.execute(
+            "DELETE FROM watches WHERE theme_id = ? AND location = ?", (theme_id, location)
+        )
+        self.conn.commit()
+        return cur.rowcount or 0
+
+    def watches(self, theme_id: int | None = None, *, active_only: bool = False) -> list[dict]:
+        # 条件は SQL の側で切り替える（文を組み立てない）。
+        rows = self.conn.execute(
+            "SELECT w.* FROM watches w JOIN themes t ON t.id = w.theme_id "
+            "WHERE (? IS NULL OR w.theme_id = ?) AND (? = 0 OR t.active = 1) ORDER BY w.id",
+            (theme_id, theme_id, int(active_only)),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def mark_watch_read(self, watch_id: int, error: str | None = None) -> None:
+        self.conn.execute(
+            "UPDATE watches SET last_read_at = ?, last_error = ? WHERE id = ?",
+            (_now(), error, watch_id),
+        )
+        self.conn.commit()
+
+    def add_finding(
+        self, theme_id: int, material: str, title: str, url: str, summary: str = ""
+    ) -> bool:
+        """フィードから持ち帰った話を 1 つ残す。同じ場所のものがあれば False。"""
+        cur = self.conn.execute(
+            "INSERT OR IGNORE INTO findings "
+            "(theme_id, material, title, url, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (theme_id, material, title, url, summary[:200] or None, _now()),
+        )
+        self.conn.commit()
+        return bool(cur.rowcount)
+
+    def findings(self, theme_id: int, *, fresh_first: bool = True) -> list[dict]:
+        """そのテーマの話。**いまも材料に残っている語のものだけ**を返す。
+
+        材料を外したら、その語に結び付いた話も出さない。まだ使っていない
+        ものを先に、同じなら新しいものを先に並べる。
+        """
+        rows = self.conn.execute(
+            "SELECT f.* FROM findings f JOIN theme_terms m "
+            "ON m.theme_id = f.theme_id AND m.term = f.material "
+            "WHERE f.theme_id = ? ORDER BY f.id",
+            (theme_id,),
+        ).fetchall()
+        found = [dict(r) for r in rows]
+        if fresh_first:
+            # 案に使うとき: 古い話は使わない。使った回数の少ない話、新しい話を先に。
+            limit = (utcnow() - timedelta(hours=FINDING_HOURS)).isoformat()
+            found = [f for f in found if f["created_at"] >= limit]
+            found.sort(key=lambda f: (f["used_count"], -f["id"]))
+        return found
+
+    def use_finding(self, theme_id: int, url: str) -> None:
+        self.conn.execute(
+            "UPDATE findings SET used_count = used_count + 1 WHERE theme_id = ? AND url = ?",
+            (theme_id, url),
+        )
+        self.conn.commit()
+
+    def note_learned(self, theme_id: int, term: str, location: str) -> None:
+        self.conn.execute(
+            "INSERT OR IGNORE INTO learned_terms (theme_id, term, location, learned_at) "
+            "VALUES (?, ?, ?, ?)",
+            (theme_id, term, location, _now()),
+        )
+        self.conn.commit()
+
+    def learned(self, theme_id: int) -> list[dict]:
+        """自分で覚えた材料（いまも材料に残っているもの）。"""
+        rows = self.conn.execute(
+            "SELECT l.term, l.location, l.learned_at FROM learned_terms l "
+            "JOIN theme_terms m ON m.theme_id = l.theme_id AND m.term = l.term "
+            "WHERE l.theme_id = ? ORDER BY l.id",
+            (theme_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def was_learned_before(self, theme_id: int, term: str) -> bool:
+        """一度覚えた語か（人が外したあとも True）。外された語を覚え直さないため。"""
+        row = self.conn.execute(
+            "SELECT 1 FROM learned_terms WHERE theme_id = ? AND term = ?", (theme_id, term)
+        ).fetchone()
+        return row is not None
+
+    def idea_context(self, idea_id: int) -> dict[str, str]:
+        """そのアイデアが、利用者の何について・何とぶつけて出来たか。
+
+        受け取った側が「なぜこれが自分に来たか」を見せられるようにする
+        （テーマ・材料・側面・ぶつけた相手）。無いものは入れない。
+        種が読めないときは空。
+        """
+        row = self.conn.execute(
+            "SELECT i.seed_json, t.name AS theme FROM ideas i "
+            "LEFT JOIN themes t ON t.id = i.theme_id WHERE i.id = ?",
+            (idea_id,),
+        ).fetchone()
+        if row is None:
+            return {}
+        try:
+            slots = json.loads(row["seed_json"] or "{}").get("slots") or {}
+        except (ValueError, AttributeError):
+            slots = {}
+        found = {
+            "theme": row["theme"],
+            "material": slots.get("material"),
+            "aspect": slots.get("aspect") or slots.get("mechanism_aspect"),
+            # 遠い側。外の世界の仕組みか、ぶつけた概念。
+            "from": slots.get("mechanism") or slots.get("finding") or slots.get("concept_a"),
+        }
+        return {k: v for k, v in found.items() if isinstance(v, str) and v}
+
     def take_ready(self, domain: str | None = None) -> Idea | None:
         """在庫から1件取り出して `seen` にする。無ければ None。
 
@@ -838,6 +975,24 @@ class Store:
         )
         self.conn.commit()
         return self.get(idea_id)
+
+    def withdraw_stock(self, older_than_hours: float | None = None) -> int:
+        """在庫を取り下げる。`older_than_hours` を渡すと、それより古いものだけ。
+
+        **起動したときは全部を取り下げて作り直す**（ユーザーの決めたこと）。
+        長く選ばれずに残った案も下げる。消しはしない——選定で残さなかった案と
+        同じ `verdict='kept'` にして、記録には残す。同じ組がまた作られるのは止めない。
+        """
+        # 期限を付けないときは「いまより後」を期限にして、全部を対象にする（文は組み立てない）。
+        hours = older_than_hours if older_than_hours is not None else -1.0
+        limit = (utcnow() - timedelta(hours=hours)).isoformat()
+        cur = self.conn.execute(
+            "UPDATE ideas SET verdict = 'kept' "
+            "WHERE state = 'unseen' AND verdict = 'chosen' AND created_at < ?",
+            (limit,),
+        )
+        self.conn.commit()
+        return cur.rowcount or 0
 
     def stock_count(self, domain: str | None = None) -> int:
         """出せる在庫の件数。

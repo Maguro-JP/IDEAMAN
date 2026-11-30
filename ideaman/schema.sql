@@ -117,3 +117,43 @@ CREATE TABLE IF NOT EXISTS theme_terms (
     term     TEXT    NOT NULL,
     UNIQUE (theme_id, term)
 );
+
+
+-- 見に行く先。テーマごとに、読むディレクトリ（コード）とフィードを覚える。
+-- ワーカーが間をあけて読みに行き、語（材料）と話（下の findings）を持ち帰る。
+CREATE TABLE IF NOT EXISTS watches (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    theme_id     INTEGER NOT NULL REFERENCES themes (id) ON DELETE CASCADE,
+    kind         TEXT    NOT NULL CHECK (kind IN ('dir', 'rss', 'arxiv')),
+    location     TEXT    NOT NULL,
+    last_read_at TEXT,
+    last_error   TEXT,
+    UNIQUE (theme_id, kind, location)
+);
+
+-- フィードから持ち帰った話。**材料に触れている項目だけ**を残す
+-- （関係の無い見出しを当てても、ただの占いになる）。
+CREATE TABLE IF NOT EXISTS findings (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    theme_id   INTEGER NOT NULL REFERENCES themes (id) ON DELETE CASCADE,
+    material   TEXT    NOT NULL,
+    title      TEXT    NOT NULL,
+    url        TEXT    NOT NULL,
+    -- 本文の要約。ローカル LLM は外を見られないので、中身はこれで渡す。
+    summary    TEXT,
+    created_at TEXT    NOT NULL,
+    used_count INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (theme_id, url)
+);
+
+-- 自分で覚えた材料の記録（どこを読んで、いつ覚えたか）。
+-- 材料そのものは theme_terms に入る。ここは「勝手に増えた語」を人が
+-- あとから見て、要らなければ外せるようにするための帳面。
+CREATE TABLE IF NOT EXISTS learned_terms (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    theme_id   INTEGER NOT NULL REFERENCES themes (id) ON DELETE CASCADE,
+    term       TEXT    NOT NULL,
+    location   TEXT    NOT NULL,
+    learned_at TEXT    NOT NULL,
+    UNIQUE (theme_id, term)
+);

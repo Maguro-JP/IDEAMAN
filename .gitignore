@@ -14,6 +14,9 @@ dist/
 .ruff_cache/
 .DS_Store
 
+# 鍵を入れる置き場（.env.example だけをリポジトリに置く）
+.env
+
 # WAL モードが作る副ファイル
 *.db-wal
 *.db-shm
@@ -21,3 +24,6 @@ dist/
 # 取り寄せた配布物（依存は pip が入れる）
 *.whl
 *.tar.gz
+
+# 拡張機能（TypeScript）の開発用の依存
+extension/node_modules/
