@@ -1,0 +1,27 @@
+{
+  "name": "@ideaman/extension",
+  "version": "0.1.0",
+  "description": "IDEAMAN のアイデア機能を、ほかの自作ツールに組み込む部品（依存なし・ブラウザとサーバーの両方）",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --no-warnings --test test/*.test.ts",
+    "sync": "node scripts/sync-lexicon.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "5.9"
+  }
+}

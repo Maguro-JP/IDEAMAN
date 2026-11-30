@@ -150,3 +150,14 @@ def test_a_wrong_key_stays_out(locked):
 def test_without_a_token_it_stays_open_for_local_use(client):
     """手元で動かすぶんには今までどおり。"""
     assert client.get("/api/stock").status_code == 200
+
+
+def test_think_now_from_the_web_without_ai(client):
+    """HP からもその場で考えさせられる。AI が無いときは型のまま。"""
+    client.post("/api/themes", json={"name": "予約", "materials": ["通知", "在庫"]})
+    res = client.post("/api/think?drafts=2")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["text"] and body["about"]["theme"] == "予約"
+    assert body["first_step"] == "" and body["thought"]
+    assert client.post("/api/think?drafts=99").status_code == 422
