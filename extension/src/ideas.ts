@@ -293,7 +293,8 @@ export class Ideas {
       }
     };
     const timer = setInterval(run, opts.everyMs ?? 5 * 60_000);
-    void run();
+    // run は中で失敗を受けているが、受け手を必ず付ける（受け手の無い失敗はプロセスごと落とす）
+    run().catch(() => undefined);
     return () => clearInterval(timer);
   }
 
