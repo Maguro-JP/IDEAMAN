@@ -279,22 +279,26 @@ export class Ideas {
    * `tick` を一定の間で回す。止める関数を返す。既定は 5 分ごと（フィードを読むのは
    * `REFRESH_MINUTES` ごと）。ブラウザでもサーバーでも動く。
    */
-  auto(feeds: readonly string[] = [], opts: { everyMs?: number; fetch?: typeof fetch } = {}): () => void {
+  auto(
+    feeds: readonly string[] = [],
+    opts: { everyMs?: number; fetch?: typeof fetch; onError?: (error: unknown) => void } = {},
+  ): () => void {
+    // 落ちた理由は捨てない。組み込み先に渡す（渡し先が無ければ console に出す）。
+    const report = opts.onError ?? ((error: unknown) => console.warn('idea_kit: 定期の更新が落ちました', error));
     let running = false;
     const run = async () => {
       if (running) return;
       running = true;
       try {
         await this.tick(feeds, opts);
-      } catch {
-        // 次の回に持ち越す
+      } catch (error) {
+        report(error); // 次の回に持ち越す
       } finally {
         running = false;
       }
     };
     const timer = setInterval(run, opts.everyMs ?? 5 * 60_000);
-    // run は中で失敗を受けているが、受け手を必ず付ける（受け手の無い失敗はプロセスごと落とす）
-    run().catch(() => undefined);
+    run().catch(report);
     return () => clearInterval(timer);
   }
 

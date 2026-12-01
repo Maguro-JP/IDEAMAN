@@ -372,3 +372,16 @@ test('採用でも不採用でも、減ったらすぐ作り足す（どの操�
     assert.equal(count(), STOCK, `${i} 回目のあとに減ったまま`);
   }
 });
+
+test('auto: 落ちた理由を捨てずに、組み込み先に渡す', async () => {
+  const errors: unknown[] = [];
+  const ideas = new Ideas({ storage: { getItem: () => { throw new Error('読めない'); }, setItem: () => {} } });
+  const boom = (async () => { throw new Error('x'); }) as unknown as typeof fetch;
+  const original = ideas.tick.bind(ideas);
+  ideas.tick = async () => { throw new Error('見回りが落ちた'); };
+  const stop = ideas.auto(['https://example.com/rss'], { everyMs: 10, fetch: boom, onError: (e) => errors.push(e) });
+  await new Promise((r) => setTimeout(r, 40));
+  stop();
+  ideas.tick = original;
+  assert.ok(errors.length >= 1 && String(errors[0]).includes('見回りが落ちた'));
+});
