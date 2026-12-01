@@ -13,7 +13,7 @@ import { Ideas, anthropic, openAICompatible, fromEnv } from './ideaman/src/index
 
 const ideas = new Ideas({
   storage: localStorage,          // 省くとメモリだけ（閉じると消える）
-  complete: fromEnv(),            // サーバー: ANTHROPIC_API_KEY があれば Claude、無ければ AI なし
+  complete: fromEnv(),            // サーバー: IDEAMAN_ANTHROPIC_API_KEY があれば Claude、無ければ AI なし
 });
 
 ideas.setTheme('予約の流れを直す', ['通知', '締切', '在庫']);
@@ -63,7 +63,7 @@ AI は文を整えるだけです。無くても、落ちても、返事が遅�
 | どこで | つなぎ方 |
 |---|---|
 | ローカル LLM（Ollama、llama-server） | `openAICompatible({ baseUrl: 'http://localhost:11434/v1', model: '...' })` |
-| サーバーで Claude | `fromEnv()`（環境変数 `ANTHROPIC_API_KEY`。FX と同じ名前。モデルは `IDEAMAN_ANTHROPIC_MODEL`） |
+| サーバーで Claude | `fromEnv()`（環境変数 `IDEAMAN_ANTHROPIC_API_KEY`、無ければ `ANTHROPIC_API_KEY`。モデルは `IDEAMAN_ANTHROPIC_MODEL`） |
 | ブラウザで Claude | `anthropic({ apiKey, browser: true })`。鍵がページに載るので、ユーザー自身の鍵のときだけ使う |
 | 組み込み先の AI | `complete: (system, prompt) => 自分の AI に頼む`（AdaptiveAIStudio の inproc など） |
 

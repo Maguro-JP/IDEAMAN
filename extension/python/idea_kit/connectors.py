@@ -6,7 +6,7 @@
   Claude も、自分で立てる AI サーバーも同じ口の形
 
 `first(local, server)` で、ローカルを先に試し、答えが無いときだけサーバーに頼む。
-標準ライブラリだけ。鍵は環境変数（ほかの自作ツールと同じ `ANTHROPIC_API_KEY`）。
+標準ライブラリだけ。鍵は環境変数（`IDEAMAN_ANTHROPIC_API_KEY`、無ければ `ANTHROPIC_API_KEY`）。
 """
 
 from __future__ import annotations
@@ -45,6 +45,21 @@ def _post(url: str, body: dict, headers: dict[str, str], timeout: float) -> dict
         return json.loads(res.read())
 
 
+#: 鍵を読む環境変数の名前。前から順に見る。組み込み先は自分の名前を先頭に足せる
+#: （例: `KEY_NAMES.insert(0, "MYTOOL_ANTHROPIC_API_KEY")`）。
+#: **クラウドのセッションには `ANTHROPIC_API_KEY` という名前の変数が届かない**ので、
+#: ツールの名前を前に付けた名前を先に見る。
+KEY_NAMES = ["IDEAMAN_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"]
+
+
+def env_key() -> str:
+    for name in KEY_NAMES:
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value
+    return ""
+
+
 def anthropic(
     api_key: str | None = None,
     *,
@@ -54,7 +69,7 @@ def anthropic(
     timeout: float = 60.0,
 ) -> Complete | None:
     """Claude API（Messages API）。鍵が無ければ None（つながない）。"""
-    key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
+    key = api_key or env_key()
     if not key:
         return None
     model = model or os.environ.get("IDEAMAN_ANTHROPIC_MODEL") or "claude-opus-5"

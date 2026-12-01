@@ -146,6 +146,7 @@ def test_local_first_then_the_server():
 
 def test_the_server_connector_needs_the_same_key_name(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("IDEAMAN_ANTHROPIC_API_KEY", raising=False)
     assert connectors.anthropic() is None
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-x")
     assert connectors.anthropic() is not None

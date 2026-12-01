@@ -1,7 +1,7 @@
 export { Ideas, cleanMaterial, cleanTitle, usablePolish, POLISH_SYSTEM, DRAFTS, STOCK, STALE_HOURS, MAX_SHOWN, REFRESH_MINUTES, FINDING_HOURS } from './ideas.ts';
 export type { IdeasOptions } from './ideas.ts';
 export { combine, render, signature, distance } from './combine.ts';
-export { anthropic, openAICompatible, fromEnv } from './ai.ts';
+export { anthropic, openAICompatible, fromEnv, KEY_NAMES } from './ai.ts';
 export { local, first } from './connectors.ts';
 export type { AnthropicOptions, OpenAICompatibleOptions } from './ai.ts';
 export { keywords, mentions } from './learn.ts';

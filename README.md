@@ -521,7 +521,7 @@ LLM は**オプション**であって前提ではない。
 | `IDEAMAN_SCAN_ROOT` | （未設定） | Web からディレクトリを読ませてよい場所。**未設定なら Web からは読めない** |
 | `IDEAMAN_TOKEN` | （未設定） | 設定すると Web 全体に鍵が掛かる。**公開する場所で動かすなら必須**（ASCII で） |
 | `IDEAMAN_API_URL` / `IDEAMAN_API_KEY` / `IDEAMAN_API_MODEL` | — | API で呼ぶ AI（OpenAI 互換の chat completions）。3 つそろうと使える。追加の依存は要らない |
-| `ANTHROPIC_API_KEY` | — | Claude API の鍵。**FX など、ほかのリポジトリと同じ名前**（鍵は 1 つを使い回せる）。`pip install -e ".[llm]"` が要る |
+| `IDEAMAN_ANTHROPIC_API_KEY` | — | Claude API の鍵。**クラウドのセッションには `ANTHROPIC_API_KEY` という名前の変数が届かない**ので、この名前で入れる（FX の `TRENDFX_ANTHROPIC_API_KEY` と同じ形）。手元では `ANTHROPIC_API_KEY` でも動く。`pip install -e ".[llm]"` が要る |
 | `IDEAMAN_ANTHROPIC_MODEL` | `claude-opus-5` | Claude のモデルを変えるとき |
 | `IDEAMAN_LLM` | `auto` | 使う AI。`auto` はローカル LLM を第一にし、動いていなければ API、Anthropic、無ければオフライン。`local` で手元のサーバーだけ、`api` で上の API だけ、`anthropic` で Claude だけ、`off` で LLM 無し |
 | `IDEAMAN_LOCAL_URL` | `http://localhost:11434` | ローカル LLM サーバーの場所 |

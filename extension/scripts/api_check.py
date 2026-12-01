@@ -2,7 +2,7 @@
 
     python3 extension/scripts/api_check.py
 
-鍵（`ANTHROPIC_API_KEY`）の値は出さない。出すのは有無と、API の応答だけ。
+鍵（`IDEAMAN_ANTHROPIC_API_KEY`、無ければ `ANTHROPIC_API_KEY`）の値は出さない。出すのは有無と、API の応答だけ。
 終了コードは、つながって案まで出たら 0、どこかで止まったら 1。
 """
 
@@ -21,10 +21,12 @@ from idea_kit import Ideas, connectors  # noqa: E402
 
 
 def main() -> int:
-    key = os.environ.get("ANTHROPIC_API_KEY", "")
-    print(f"1. 鍵（ANTHROPIC_API_KEY）: {'あり' if key else 'なし'}")
+    key = connectors.env_key()
+    names = "、".join(n for n in connectors.KEY_NAMES if os.environ.get(n)) or "どれも無い"
+    print(f"1. 鍵: {'あり' if key else 'なし'}（見つかった名前: {names}）")
     if not key:
-        print("   鍵がこのシェルに届いていません。鍵を入れた環境で動かしてください。")
+        print("   鍵がこのシェルに届いていません。クラウドのセッションには ANTHROPIC_API_KEY という")
+        print("   名前の変数が届かないので、IDEAMAN_ANTHROPIC_API_KEY の名前で入れてください。")
         return 1
 
     req = urllib.request.Request(
