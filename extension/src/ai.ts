@@ -1,7 +1,9 @@
 /**
  * AI につなぐ。どれも fetch だけで動く（ブラウザでもサーバーでも）。
  *
- * 環境変数の名前は、ほかの自作ツール（FX など）と同じ `ANTHROPIC_API_KEY`。
+ * 環境変数は `IDEAMAN_ANTHROPIC_API_KEY`、無ければ `ANTHROPIC_API_KEY`。クラウドのセッションには
+ * `ANTHROPIC_API_KEY` という名前の変数が届かないので、ツールの名前を前に付けた名前を先に見る
+ * （FX の `TRENDFX_ANTHROPIC_API_KEY` と同じ形）。
  * ブラウザでは環境変数が無いので、組み込み先が鍵を渡す。
  */
 import type { Complete } from './types.ts';
@@ -81,9 +83,12 @@ export function openAICompatible(opts: OpenAICompatibleOptions): Complete {
   };
 }
 
+/** 鍵を読む環境変数の名前。前から順に見る。組み込み先は自分の名前を先頭に足せる。 */
+export const KEY_NAMES = ['IDEAMAN_ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY'];
+
 /** サーバーで、環境変数から Claude をつなぐ。鍵が無ければ undefined（AI なしで動く）。 */
 export function fromEnv(env: Record<string, string | undefined> = globalThis.process?.env ?? {}): Complete | undefined {
-  const apiKey = env.ANTHROPIC_API_KEY;
+  const apiKey = KEY_NAMES.map((n) => env[n]?.trim()).find(Boolean);
   if (!apiKey) return undefined;
   return anthropic({ apiKey, model: env.IDEAMAN_ANTHROPIC_MODEL || undefined });
 }

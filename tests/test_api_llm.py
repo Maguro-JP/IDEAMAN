@@ -136,7 +136,7 @@ def test_claude_uses_the_same_key_name_as_the_other_repositories(monkeypatch):
     （入れたのに黙って動かない、を起こさない）。鍵の中身は出さない。
     """
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    assert llm.anthropic_problem() == "ANTHROPIC_API_KEY がありません"
+    assert llm.anthropic_problem() == "IDEAMAN_ANTHROPIC_API_KEY がありません"
     monkeypatch.setenv("ANTHROPIC_API_KEY", KEY)
     problem = llm.anthropic_problem()
     try:
@@ -153,3 +153,25 @@ def test_the_claude_model_can_be_changed(monkeypatch):
     assert llm.anthropic_model() == llm.ANTHROPIC_MODEL
     monkeypatch.setenv("IDEAMAN_ANTHROPIC_MODEL", " claude-sonnet-5 ")
     assert llm.anthropic_model() == "claude-sonnet-5"
+
+
+def test_the_prefixed_key_name_is_read_first(monkeypatch):
+    """クラウドのセッションには `ANTHROPIC_API_KEY` という名前が届かない。
+
+    ツールの名前を前に付けた名前（`IDEAMAN_ANTHROPIC_API_KEY`）を先に読む。
+    手元のために、付けない名前でも動く。拡張機能も同じ順。
+    """
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "extension" / "python"))
+    from idea_kit import connectors
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("IDEAMAN_ANTHROPIC_API_KEY", raising=False)
+    assert llm.anthropic_key() == "" and connectors.env_key() == ""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "old")
+    assert llm.anthropic_key() == "old" and connectors.env_key() == "old"
+    monkeypatch.setenv("IDEAMAN_ANTHROPIC_API_KEY", "new")
+    assert llm.anthropic_key() == "new" and connectors.env_key() == "new"
+    assert connectors.anthropic() is not None

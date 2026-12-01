@@ -20,4 +20,5 @@ def no_llm(monkeypatch):
     自分で `IDEAMAN_LLM` を設定して偽のサーバーを当てる。
     """
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("IDEAMAN_ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setenv("IDEAMAN_LLM", "off")

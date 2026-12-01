@@ -146,6 +146,7 @@ def test_local_first_then_the_server():
 
 def test_the_server_connector_needs_the_same_key_name(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("IDEAMAN_ANTHROPIC_API_KEY", raising=False)
     assert connectors.anthropic() is None
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-x")
     assert connectors.anthropic() is not None
@@ -269,3 +270,51 @@ def test_stock_is_topped_up_after_any_choice_or_rejection(tmp_path):
         else:
             ideas.next()
         assert count() == STOCK, f"{i} 回目のあとに減ったまま"
+
+
+def test_vendor_can_ship_the_lexicon_as_json_or_drop_words(tmp_path):
+    """写す先がソースの語を数える検査を持っているとき用（AdaptiveAIStudio で実際に落ちた）。"""
+    script = str(ROOT / "extension" / "scripts" / "vendor.mjs")
+    tool = tmp_path / "ts"
+    tool.mkdir()
+    done = subprocess.run(
+        ["node", script, str(tool), "--lang", "ts", "--data", "json"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    out = tool / "vendor" / "idea_kit"
+    carried = json.loads((out / "lexicon.json").read_text(encoding="utf-8"))
+    assert carried == connect.export_lexicon(with_findings=True)
+    assert "地図" not in (out / "lexicon-data.ts").read_text(encoding="utf-8")
+    run = subprocess.run(
+        [
+            "node",
+            "--experimental-strip-types",
+            "--no-warnings",
+            "-e",
+            "import(process.argv[1]).then(async m => { const x = new m.Ideas();"
+            " x.setTheme('t', ['通知']); console.log((await x.next()).text); })",
+            str(out / "index.ts"),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert run.returncode == 0 and run.stdout.strip(), run.stderr
+
+    tool = tmp_path / "py"
+    tool.mkdir()
+    done = subprocess.run(
+        ["node", script, str(tool), "--lang", "py", "--drop-words", "地図,印"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    text = (tool / "vendor" / "idea_kit" / "lexicon.json").read_text(encoding="utf-8")
+    assert "地図" not in text and "印" not in text
