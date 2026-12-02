@@ -654,9 +654,9 @@ class ArxivFeed(_FeedSource):
             return []
         try:
             rss_items = parse_feed(self._get(f"{ARXIV_RSS}/{category}"))
-        except (OSError, ValueError):
+        except (OSError, ValueError) as rss_error:
             if error is not None:
-                raise error
+                raise error from rss_error
             raise
         if rss_items:
             self.served_via = "rss"
@@ -829,7 +829,9 @@ def collect_feed(
     if result.articles == 0 and fallback_feeds:
         fallback_feeds = list(fallback_feeds)
         names = "、".join(feed.name for feed in fallback_feeds)
-        result.switched.append(f"主な材料が 1 件も読めなかったので、代わりの材料（{names}）に切り替えた")
+        result.switched.append(
+            f"主な材料が 1 件も読めなかったので、代わりの材料（{names}）に切り替えた"
+        )
         run(fallback_feeds)
     result.exhausted = result.articles < count
     return result
