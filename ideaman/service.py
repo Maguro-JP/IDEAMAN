@@ -201,18 +201,77 @@ def _close_chain(store: Store, idea_id: int, *, use_llm: bool = True) -> list[Id
 
     ここが「独り言」と「発言」の境目。判定されるまで、どのアイデアも
     外には出ない。
+
+    **磨けなかったものを、型文のまま「選ばれたもの」として出さない。**
+    仕上げが空や時間切れで落ちたときは、同じ連鎖で選ばれなかった
+    （`kept`）ものから磨けるものを探して入れ替える。入れ替え先まで
+    磨けなければ、そのときだけ素の文のまま返す（正直な劣化として
+    記録に残す）。朝配信で「仕上げが時間切れになり型文が届いた」
+    のは、この代替が無かったため。
     """
     chain = store.chain(idea_id)
     chosen = curator.curate(store, chain, use_llm=use_llm)
 
-    if use_llm:
-        lexicon = default_lexicon()
-        for idea in chosen:
-            seed = _seed_of(store, idea, lexicon)
-            text, source = refine(seed, idea.text)
-            if source == "llm":
-                store.update_text(idea.id, text, source)
-    return chosen
+    if not use_llm:
+        return chosen
+
+    lexicon = default_lexicon()
+    delivered: list[Idea] = []
+    failed: list[Idea] = []
+    for idea in chosen:
+        seed = _seed_of(store, idea, lexicon)
+        text, source = refine(seed, idea.text)
+        if source == "llm":
+            store.update_text(idea.id, text, source)
+            delivered.append(store.get(idea.id))
+        else:
+            failed.append(idea)
+
+    failed_ids = {idea.id for idea in failed}
+    for idea in failed:
+        replacement = _polish_replacement(store, idea_id, idea, lexicon, failed_ids)
+        if replacement is not None:
+            delivered.append(replacement)
+        else:
+            log.warning(
+                "アイデア %s は磨けず、代替も無かったので素の文で出す", idea.id
+            )
+            delivered.append(idea)
+    return delivered
+
+
+def _polish_replacement(
+    store: Store,
+    chain_anchor: int,
+    failed: Idea,
+    lexicon: Lexicon,
+    exclude_ids: set[int],
+) -> Idea | None:
+    """磨けなかった `failed` の代わりに、同じ連鎖の `kept` から磨ける
+    ものを 1 件選び、判定を入れ替えて返す。無ければ None。
+
+    入れ替えは判定（`verdict`）ごと移す。磨けなかったものは `kept`
+    に戻るので、捨てられはしない（連鎖を辿れば読める）。
+    `exclude_ids`（今回磨けなかったもの全部）は候補にしない——
+    落ちたものを別の落ちたものの代替に使うと、判定だけが回る。
+    """
+    for candidate in store.chain(chain_anchor):
+        if candidate.verdict != "kept" or candidate.id in exclude_ids:
+            continue
+        seed = _seed_of(store, candidate, lexicon)
+        text, source = refine(seed, candidate.text)
+        if source != "llm":
+            continue
+        store.update_text(candidate.id, text, source)
+        store.set_verdict(candidate.id, "chosen", curator.score(store, candidate))
+        store.set_verdict(failed.id, "kept", curator.score(store, failed))
+        log.info(
+            "アイデア %s が磨けなかったため、同じ連鎖の %s と入れ替えた",
+            failed.id,
+            candidate.id,
+        )
+        return store.get(candidate.id)
+    return None
 
 
 def _seed_of(store: Store, idea: Idea, lexicon: Lexicon) -> IdeaSeed:

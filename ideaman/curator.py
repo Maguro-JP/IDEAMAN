@@ -10,11 +10,26 @@
 from __future__ import annotations
 
 import logging
+import os
 
 from . import llm
 from .store import Idea, Store
 
 log = logging.getLogger(__name__)
+
+
+def _pick_timeout() -> float:
+    """選別で 1 回の要求に待つ上限（秒）。`IDEAMAN_PICK_TIMEOUT` で変える。
+
+    選別は番号だけの短い頼みだが、上限なし（窓口の既定は自前ランナーで
+    600 秒）のままだと、朝配信の生成 1 回がここで止まりうる。空や
+    時間切れなら、窓口の決まりで短く頼み直し、それでも駄目なら
+    指標での選別に譲る（従来どおり）。
+    """
+    try:
+        return float(os.environ.get("IDEAMAN_PICK_TIMEOUT", "120"))
+    except ValueError:
+        return 120.0
 
 #: 連鎖からいくつ出すか。
 PICK_SHORT = 1  # 長さ3以下の連鎖から
@@ -142,8 +157,12 @@ def _llm_pick(chain: list[Idea], want: int) -> list[int] | None:
     どの AI を使うかは `llm` が決める（既定はローカル LLM を第一にし、
     動いていなければ Anthropic、無ければ指標）。"""
     listing = "\n".join(f"{i + 1}. {idea.text}" for i, idea in enumerate(chain))
-    text = llm.complete(
-        _pick_system(want), listing, max_tokens=256, thinking="disabled"
+    text = llm.complete_bounded(
+        _pick_system(want),
+        listing,
+        max_tokens=256,
+        thinking="disabled",
+        timeout=_pick_timeout(),
     )
     if text is None:
         return None

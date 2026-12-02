@@ -374,18 +374,25 @@ class LocalRunner:
             return None
         return _shared_server(binary, model_file)
 
-    def _ask(self, server: RunnerServer, payload: dict) -> str | None:
+    def _ask(
+        self, server: RunnerServer, payload: dict, timeout: float | None = None
+    ) -> str | None:
         """サーバーに 1 回頼んで、思考を取り除いた本文を返す。
 
         応答が取れない・形がおかしいときは None。本文が空（思考だけで
         終わった）のときは空文字列を返し、失敗と区別する。
+
+        `timeout` は 1 回の要求で待つ上限（秒）。渡さなければ
+        `_complete_timeout()` の既定。締め切りのある経路（朝配信）は
+        必ず渡す——既定の 600 秒のままでは、空応答や時間切れが
+        1 回起きるだけで配信枠が吹き飛ぶ。
         """
         try:
             body = self._request(
                 "POST",
                 f"{server.base_url}/v1/chat/completions",
                 json.dumps(payload).encode("utf-8"),
-                _complete_timeout(),
+                timeout if timeout is not None else _complete_timeout(),
             )
             data = json.loads(body)
         except Exception:
@@ -407,6 +414,7 @@ class LocalRunner:
         *,
         max_tokens: int = MAX_TOKENS,
         thinking: str = "default",
+        timeout: float | None = None,
     ) -> str | None:
         """1 回だけ文章を頼む。取れなければ None。
 
@@ -433,11 +441,11 @@ class LocalRunner:
         }
         if thinking == "disabled":
             payload["chat_template_kwargs"] = {"enable_thinking": False}
-        text = self._ask(server, payload)
+        text = self._ask(server, payload, timeout)
         if text == "" and thinking != "disabled":
             log.info("本文が空だったため、思考を切って頼み直す")
             payload["chat_template_kwargs"] = {"enable_thinking": False}
-            retry = self._ask(server, payload)
+            retry = self._ask(server, payload, timeout)
             if retry:
                 text = retry
         return text or None

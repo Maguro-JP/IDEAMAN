@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import random
 import re
 import time
@@ -252,6 +253,8 @@ class Harvest:
     failed: list[tuple[str, str]] = field(default_factory=list)
     #: 辿れるリンクが尽きて、頼まれた数に届かなかった。
     exhausted: bool = False
+    #: LLM の圧縮が時間の上限に達し、残りを規則だけで判定した。
+    llm_budget_exhausted: bool = False
 
     def report(self, top: int = 5) -> list[str]:
         lines = [
@@ -262,6 +265,11 @@ class Harvest:
             lines.append(
                 f"うち {self.compressed} 件は、規則で取れなかった項目を LLM が"
                 "圧縮した一文（同じ検品は通してある）"
+            )
+        if self.llm_budget_exhausted:
+            lines.append(
+                "LLM の圧縮は時間の上限に達したため、残りの項目は規則だけで"
+                "判定しました"
             )
         lines.extend(f"切り替え: {note}" for note in self.switched)
         if self.failed:
@@ -678,6 +686,33 @@ _COMPRESS_TRIES = 2
 #: 圧縮の材料にする文章の長さの上限（文字数）。要旨ならこの範囲で足りる。
 _COMPRESS_TEXT_MAX = 1500
 
+
+def _compress_timeout() -> float:
+    """圧縮で 1 回の要求に待つ上限（秒）。`IDEAMAN_COMPRESS_TIMEOUT` で変える。
+
+    窓口の既定（自前ランナーで 600 秒）のままでは、空応答や時間切れが
+    数件重なるだけで採取が 10 分を超える。圧縮は 200 トークンの短い
+    頼みなので、この上限で十分に返る。
+    """
+    try:
+        return float(os.environ.get("IDEAMAN_COMPRESS_TIMEOUT", "90"))
+    except ValueError:
+        return 90.0
+
+
+def _compress_budget() -> float:
+    """1 回の採取で LLM の圧縮に使ってよい時間の合計（秒）。
+
+    `IDEAMAN_FEED_LLM_BUDGET` で変える。上限に達したら、残りの項目は
+    規則だけで判定する（**採取そのものは止めない**）。朝配信の枠に
+    収めるための歯止めで、項目ごとの上限（`_compress_timeout`）とは
+    別に、全体の合計も見る。
+    """
+    try:
+        return float(os.environ.get("IDEAMAN_FEED_LLM_BUDGET", "300"))
+    except ValueError:
+        return 300.0
+
 #: 文章を頼む関数の形。`llm.complete` と同じ。
 CompleteFn = Callable[..., "str | None"]
 
@@ -732,7 +767,21 @@ def compress_mechanism(
 
         if not llm.available():
             return None
-        complete = llm.complete
+
+        def _bounded(system, prompt, *, max_tokens, thinking):
+            # 既定の経路だけ、1 回の要求に時間の上限を付ける。
+            # 試行の回し直しはこの関数の形の検品ループが持つので、
+            # 窓口側の頼み直しは重ねない（tries=1）。
+            return llm.complete_bounded(
+                system,
+                prompt,
+                max_tokens=max_tokens,
+                thinking=thinking,
+                tries=1,
+                timeout=_compress_timeout(),
+            )
+
+        complete = _bounded
     excerpt = " ".join(text.split())[:_COMPRESS_TEXT_MAX]
     if not excerpt:
         return None
@@ -745,7 +794,12 @@ def compress_mechanism(
             thinking="disabled",
         )
         if not reply:
-            return None
+            # 空の返事は「取れなかった」で即座に諦めず、形の落ちと
+            # 同じく理由を伝えて 1 回だけ直させる。ただし試行回数の
+            # 上限は変えない——空が重なるほど採取が遅れるので、
+            # 粘るのは全体の予算（`collect_feed`）の側で止める。
+            reason = "返事が空だった"
+            continue
         sentence = _reply_sentence(reply)
         if sentence is None:
             reason = "一文になっていない"
@@ -769,6 +823,7 @@ def collect_feed(
     progress: Callable[[str], None] | None = None,
     compress: Callable[[str, str, str], mechanism.Mechanism | None] | None = None,
     fallback_feeds: Iterable[_FeedSource] = (),
+    compress_budget: float | None = None,
 ) -> Harvest:
     """フィードの項目を `count` 件読み、新しい候補を集める。
 
@@ -778,11 +833,19 @@ def collect_feed(
     主な材料が 1 件も読めなかったときだけ、`fallback_feeds` の代わりの
     材料に切り替える。材料が取れないからといって話題を作ることはせず、
     別の本物の材料を読む。切り替えたことは結果の `switched` に残る。
+
+    `compress_budget` は LLM の圧縮に使ってよい時間の合計（秒）。
+    渡さなければ `_compress_budget()` の既定。上限に達したら残りの
+    項目への圧縮はやめ、規則だけで判定する（採取は止めない）。
+    空応答が重なっても、採取全体がこの予算を超えて長引かない。
     """
     if count < 1:
         raise ValueError("読む項目の数は 1 以上にします")
     if compress is None:
         compress = compress_mechanism
+    if compress_budget is None:
+        compress_budget = _compress_budget()
+    llm_spent = 0.0
     rng = rng or random.Random()
     saved = list(saved)
     known_hows = {item["how"] for item in saved}
@@ -792,6 +855,7 @@ def collect_feed(
     result = Harvest()
 
     def run(feed_list: Iterable[_FeedSource]) -> None:
+        nonlocal llm_spent
         for feed in feed_list:
             if result.articles >= count:
                 return
@@ -816,11 +880,19 @@ def collect_feed(
                 _read(item.title, item.text, item.link, result, known_hows, limit)
                 if len(result.candidates) == before:
                     # 規則では一文が取れなかった項目だけ、LLM の圧縮を試す。
-                    made = compress(item.title, item.text, item.link)
-                    if made is not None and made.how not in known_hows:
-                        known_hows.add(made.how)
-                        result.candidates.append(made)
-                        result.compressed += 1
+                    # ただし圧縮に使った時間の合計が予算を超えたら、残りは
+                    # 規則だけで判定する。空応答の頼み直しが重なっても、
+                    # 採取が配信の枠を超えて長引かないための歯止め。
+                    if llm_spent >= compress_budget:
+                        result.llm_budget_exhausted = True
+                    else:
+                        asked_at = time.monotonic()
+                        made = compress(item.title, item.text, item.link)
+                        llm_spent += time.monotonic() - asked_at
+                        if made is not None and made.how not in known_hows:
+                            known_hows.add(made.how)
+                            result.candidates.append(made)
+                            result.compressed += 1
                 if progress:
                     found = len(result.candidates)
                     progress(f"{result.articles}/{count} {item.title}: 候補 {found}")

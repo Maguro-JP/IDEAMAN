@@ -22,6 +22,7 @@ IDEAMAN はアイデアを作る基盤ツールで、特定の AI に依存し�
 
 from __future__ import annotations
 
+import inspect
 import logging
 import os
 
@@ -117,7 +118,7 @@ def _anthropic_available() -> bool:
 
 
 def _anthropic_complete(
-    system: str, prompt: str, *, max_tokens: int, thinking: str
+    system: str, prompt: str, *, max_tokens: int, thinking: str, timeout: float | None = None
 ) -> str | None:
     """Claude に 1 回だけ文章を頼む。取れなければ None。"""
     if not _anthropic_available():
@@ -125,7 +126,11 @@ def _anthropic_complete(
     try:
         import anthropic
 
-        client = anthropic.Anthropic(api_key=anthropic_key())
+        client = (
+            anthropic.Anthropic(api_key=anthropic_key(), timeout=timeout)
+            if timeout is not None
+            else anthropic.Anthropic(api_key=anthropic_key())
+        )
         kwargs: dict = {
             "model": anthropic_model(),
             "max_tokens": max_tokens,
@@ -154,18 +159,17 @@ def _anthropic_complete(
 
 
 def _local_complete(
-    system: str, prompt: str, *, max_tokens: int, thinking: str
+    system: str, prompt: str, *, max_tokens: int, thinking: str, timeout: float | None = None
 ) -> str | None:
     """手元に 1 回だけ文章を頼む。自前ランナーを第一にし、無ければ
     Ollama 互換サーバー。取れなければ None。"""
-    text = runner.LocalRunner().complete(
-        system, prompt, max_tokens=max_tokens, thinking=thinking
-    )
+    kwargs: dict = {"max_tokens": max_tokens, "thinking": thinking}
+    if timeout is not None:
+        kwargs["timeout"] = timeout
+    text = runner.LocalRunner().complete(system, prompt, **kwargs)
     if text is not None:
         return text
-    return local_llm.LocalLLM().complete(
-        system, prompt, max_tokens=max_tokens, thinking=thinking
-    )
+    return local_llm.LocalLLM().complete(system, prompt, **kwargs)
 
 
 def _local_available() -> bool:
@@ -175,7 +179,9 @@ def _local_available() -> bool:
 
 #: 名前 -> バックエンド。`complete(system, prompt, max_tokens=..., thinking=...)`
 #: で文章を頼み、取れなければ None を返す。`available()` で使えるかを見る。
-#: 新しい AI はここに 1 行足す。
+#: 締め切りのある呼び出しでは `timeout=...` も渡るので、受ける側は
+#: 任意引数として持っておくこと（窓口は、受けない形のバックエンドには
+#: 渡さない）。新しい AI はここに 1 行足す。
 BACKENDS: dict[str, dict] = {
     "local": {
         "available": _local_available,
@@ -225,28 +231,112 @@ def available() -> bool:
     return any(BACKENDS[name]["available"]() for name in _order() if name in BACKENDS)
 
 
+def _accepts_timeout(fn) -> bool:
+    """そのバックエンドが `timeout` を引数として受けるか。
+
+    登録されただけの AI や API の窓口は `timeout` を知らないことがある。
+    知らない形のところへ渡すと TypeError で落ちるので、渡す前に形を見る。
+    """
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return "timeout" in params or any(
+        p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()
+    )
+
+
 def complete(
     system: str,
     prompt: str,
     *,
     max_tokens: int = MAX_TOKENS,
     thinking: str = "default",
+    timeout: float | None = None,
 ) -> str | None:
     """選ばれた AI に 1 回だけ文章を頼む。取れなければ None。
 
     `thinking` は `default`（思考を残す）か `disabled`（思考を切る）。
     選別では番号だけが要るので切る。仕上げでは切らない（タグが漏れると
     そのまま表に出るため）。
+
+    `timeout` は 1 回の要求で待つ上限（秒）。渡さなければ各バックエンドの
+    既定のまま。**朝配信のような締め切りのある経路は必ず渡す**——既定の
+    上限（自前ランナーで 600 秒）のまま空応答や時間切れを重ねると、
+    配信枠そのものが吹き飛ぶ。`timeout` を受けない形のバックエンドには
+    渡さない（そのバックエンドでは上限なしになる）。
     """
     for name in _order():
         backend = BACKENDS.get(name)
         if backend is None:
             continue
-        text = backend["complete"](
-            system, prompt, max_tokens=max_tokens, thinking=thinking
-        )
+        kwargs: dict = {"max_tokens": max_tokens, "thinking": thinking}
+        if timeout is not None and _accepts_timeout(backend["complete"]):
+            kwargs["timeout"] = timeout
+        text = backend["complete"](system, prompt, **kwargs)
         if text is not None:
             return text
+    return None
+
+
+# ---------------------------------------------------------------------------
+# 空応答の扱い（共通の決まり）
+# ---------------------------------------------------------------------------
+
+#: 空とみなす返事の短さ。本文がこれ以下なら、文章として使えない。
+EMPTY_MAX_CHARS = 1
+
+#: 空だったときに頼み直す回数の既定。最初の 1 回と合わせて最大 2 回。
+DEFAULT_TRIES = 2
+
+#: 頼み直しで量を絞るときの下限。これより少なくはしない。
+MIN_RETRY_TOKENS = 64
+
+
+def is_empty(text: str | None) -> bool:
+    """返事が「空」かどうか。None・空白だけ・極端に短い（1 字以下）。
+
+    思考型の模型は、上限の文字数を全部思考に使って本文が空で返ることが
+    ある。本文が取れなかったことは、失敗と同じく「使えない返事」として
+    扱う。バックエンドは空を None に寄せて返す約束だが、空白だけや
+    1 字だけの返事が紛れることもあるので、判定はここに一本化する。
+    """
+    if text is None:
+        return True
+    return len(text.strip()) <= EMPTY_MAX_CHARS
+
+
+def complete_bounded(
+    system: str,
+    prompt: str,
+    *,
+    max_tokens: int = MAX_TOKENS,
+    thinking: str = "default",
+    tries: int = DEFAULT_TRIES,
+    timeout: float | None = None,
+) -> str | None:
+    """空応答の決まり付きで文章を頼む。締め切りのある経路はここを通す。
+
+    - 空（`is_empty`）が返ったら、**短く頼み直す**: 思考を切り、量を
+      半分にして、もう一度だけ頼む。思考に文字数を使い切って空になる
+      のが空応答の主因なので、頼み直しはその原因を外す形にする
+    - 頼み直しは `tries` 回までで打ち切る。無制限に重ねない
+    - 1 回の要求には `timeout` の上限を付ける
+    - 全部空だったら None。呼び出し側は「LLM では作れなかった」として
+      扱う（型文で埋めるかどうかは呼び出し側の判断）
+    """
+    tokens = max_tokens
+    mode = thinking
+    for attempt in range(max(1, tries)):
+        text = complete(
+            system, prompt, max_tokens=tokens, thinking=mode, timeout=timeout
+        )
+        if not is_empty(text):
+            return text
+        if attempt + 1 < max(1, tries):
+            log.info("返事が空だったため、思考を切って短く頼み直す")
+            mode = "disabled"
+            tokens = max(MIN_RETRY_TOKENS, tokens // 2)
     return None
 
 
