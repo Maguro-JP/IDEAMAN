@@ -78,7 +78,7 @@ export interface Idea {
  */
 export type Complete = (system: string, prompt: string) => Promise<string | null | undefined>;
 
-/** 状態の置き場。localStorage と同じ形（getItem / setItem）なら何でもよい。 */
+/** 状態の保存先。localStorage と同じ形（getItem / setItem）なら何でもよい。 */
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;

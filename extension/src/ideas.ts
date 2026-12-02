@@ -12,7 +12,7 @@
  * - AI が無くても、鍵が無くても動く。AI は文を整えるだけで、落ちても型のまま出す
  * - 誰にでも当てはまる案にしない。材料（ユーザーの語）と、それに触れた話を使う
  * - 何本か作って、遠い組・好かれた語・最近出していない組を選んで 1 本だけ出す
- * - 状態は渡された置き場（localStorage 形）に JSON で置く。ほかには何も書かない
+ * - 状態は渡された保存先（localStorage 形）に JSON で置く。ほかには何も書かない
  */
 import { combine, render, signature } from './combine.ts';
 import { DEFAULT_LEXICON } from './lexicon-data.ts';
@@ -54,7 +54,7 @@ export const POLISH_SYSTEM = `あなたはアイデアの種を短い日本語�
 
 守ること:
 - 与えられた素材の語をすべて活かす。新しい題材を持ち込まない。
-- 出力は1〜2文。前置き・解説・箇条書き・鉤括弧は禁止。
+- 出力は1〜2文。前書き・解説・箇条書き・鉤括弧は禁止。
 - 説明しない。断定して終わる。読み手が自分で考える余白を残す。
 - 元の文の語調（お告げ／提案／問い）を保つ。
 整えた文だけを出力してください。`;
@@ -124,7 +124,7 @@ export class Ideas {
     this.#now = opts.now ?? (() => new Date());
   }
 
-  /** 置き場に書けなかったときの控え。書けなくても、このプロセスの間は続きから動く。 */
+  /** 保存先に書けなかったときの写し。書けなくても、このプロセスの間は続きから動く。 */
   #unsaved?: State;
 
   #load(): State {
@@ -142,7 +142,7 @@ export class Ideas {
     try {
       this.#storage.setItem(STATE_KEY, JSON.stringify(state));
     } catch {
-      // 置き場がいっぱい・使えない。手元の控えで続ける（閉じたら消える）
+      // 保存先がいっぱい・使えない。手元の写しで続ける（閉じたら消える）
       this.#unsaved = structuredClone(state);
     }
   }
@@ -279,21 +279,26 @@ export class Ideas {
    * `tick` を一定の間で回す。止める関数を返す。既定は 5 分ごと（フィードを読むのは
    * `REFRESH_MINUTES` ごと）。ブラウザでもサーバーでも動く。
    */
-  auto(feeds: readonly string[] = [], opts: { everyMs?: number; fetch?: typeof fetch } = {}): () => void {
+  auto(
+    feeds: readonly string[] = [],
+    opts: { everyMs?: number; fetch?: typeof fetch; onError?: (error: unknown) => void } = {},
+  ): () => void {
+    // 落ちた理由は捨てない。組み込み先に渡す（渡し先が無ければ console に出す）。
+    const report = opts.onError ?? ((error: unknown) => console.warn('idea_kit: 定期の更新が落ちました', error));
     let running = false;
     const run = async () => {
       if (running) return;
       running = true;
       try {
         await this.tick(feeds, opts);
-      } catch {
-        // 次の回に持ち越す
+      } catch (error) {
+        report(error); // 次の回に持ち越す
       } finally {
         running = false;
       }
     };
     const timer = setInterval(run, opts.everyMs ?? 5 * 60_000);
-    void run();
+    run().catch(report);
     return () => clearInterval(timer);
   }
 

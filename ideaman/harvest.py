@@ -193,7 +193,13 @@ def _readable_files(root: Path) -> list[Path]:
             continue
         if not path.is_file():
             continue
-        if any(part in SKIP_DIRS or part.startswith(".") for part in path.parts):
+        # **判定は走査対象からの相対部分だけでやる。** `path.parts` には
+        # root より上の祖先も入るので、プロジェクトが `build/` や隠し
+        # ディレクトリの下にあるだけで全ファイルが落ちていた。
+        if any(
+            part in SKIP_DIRS or part.startswith(".")
+            for part in path.relative_to(root).parts
+        ):
             continue
         if path.suffix.lower() not in READABLE_SUFFIXES:
             continue

@@ -13,7 +13,7 @@ import { Ideas, anthropic, openAICompatible, fromEnv } from './ideaman/src/index
 
 const ideas = new Ideas({
   storage: localStorage,          // 省くとメモリだけ（閉じると消える）
-  complete: fromEnv(),            // サーバー: ANTHROPIC_API_KEY があれば Claude、無ければ AI なし
+  complete: fromEnv(),            // サーバー: IDEAMAN_ANTHROPIC_API_KEY があれば Claude、無ければ AI なし
 });
 
 ideas.setTheme('予約の流れを直す', ['通知', '締切', '在庫']);
@@ -63,7 +63,7 @@ AI は文を整えるだけです。無くても、落ちても、返事が遅�
 | どこで | つなぎ方 |
 |---|---|
 | ローカル LLM（Ollama、llama-server） | `openAICompatible({ baseUrl: 'http://localhost:11434/v1', model: '...' })` |
-| サーバーで Claude | `fromEnv()`（環境変数 `ANTHROPIC_API_KEY`。FX と同じ名前。モデルは `IDEAMAN_ANTHROPIC_MODEL`） |
+| サーバーで Claude | `fromEnv()`（環境変数 `IDEAMAN_ANTHROPIC_API_KEY`、無ければ `ANTHROPIC_API_KEY`。モデルは `IDEAMAN_ANTHROPIC_MODEL`） |
 | ブラウザで Claude | `anthropic({ apiKey, browser: true })`。鍵がページに載るので、ユーザー自身の鍵のときだけ使う |
 | 組み込み先の AI | `complete: (system, prompt) => 自分の AI に頼む`（AdaptiveAIStudio の inproc など） |
 
@@ -74,6 +74,18 @@ AI は文を整えるだけです。無くても、落ちても、返事が遅�
 | AdaptiveAIStudio（Node.js、TypeScript） | `src/agent/ideas.ts` の代わりにこれを読む。AI は自分の送り口を `complete` に渡す |
 | AIOS（端末の中、TypeScript） | `storage` に端末の置き場を渡す。材料を外に出さないので、`complete` は端末の中のモデルにする |
 | Company（Python） | この部品ではなく、Python の `ideaman.embed` か MCP（`ideaman mcp`）を使う |
+
+## 写すときの注意（AdaptiveAIStudio で実際に起きたこと）
+
+AdaptiveAIStudio は、ソースの中の決まった語の数を数える検査を持っています。語彙のデータを `.ts` の
+まま写すと、語彙の中の語（地図、印鑑など）が数えられて落ちます。Node.js で動くツールには、語彙を
+JSON にして写します。
+
+```bash
+node extension/scripts/vendor.mjs <ツールの場所> --lang ts --to src/vendor/idea_kit --data json
+```
+
+特定の語を含む語彙の項目を外したいときは `--drop-words 語,語` を付けます。
 
 ## 語彙
 

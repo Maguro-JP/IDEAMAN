@@ -285,6 +285,12 @@ def cmd_feed(args: argparse.Namespace, store: Store) -> int:
     saved = (yaml.safe_load(saved_path.read_text(encoding="utf-8")) or {}).get("mechanisms") or []
     visited = Path(args.visited) if args.visited else DATA_DIR / "feed-visited.txt"
 
+    # arXiv が 1 件も読めなかったときの代わり。話題を作るのではなく、
+    # 別の本物の材料（研究の要旨が読める公開フィード）に切り替える。
+    fallback_feeds: list[sources._FeedSource] = []
+    if args.arxiv:
+        fallback_feeds.append(sources.RssFeed(sources.SUBSTITUTE_FEED_URL))
+
     result = sources.collect_feed(
         args.count,
         feeds=feeds,
@@ -292,6 +298,7 @@ def cmd_feed(args: argparse.Namespace, store: Store) -> int:
         visited_path=visited,
         rng=random.Random(args.seed),
         progress=(lambda line: print(line, file=sys.stderr)) if args.verbose else None,
+        fallback_feeds=fallback_feeds,
     )
     return _emit_candidates(result, args, "項目")
 

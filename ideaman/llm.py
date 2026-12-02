@@ -33,6 +33,19 @@ log = logging.getLogger(__name__)
 ANTHROPIC_MODEL = "claude-opus-5"
 
 
+def anthropic_key() -> str:
+    """Claude API の鍵。`IDEAMAN_ANTHROPIC_API_KEY` を先に見る。
+
+    **クラウドのセッションには `ANTHROPIC_API_KEY` という名前の変数が届かない**
+    （環境に保存しても、シェルには渡されない。FX が `TRENDFX_ANTHROPIC_API_KEY`
+    を使っているのと同じ理由）。手元では `ANTHROPIC_API_KEY` でも動く。
+    """
+    return (
+        os.environ.get("IDEAMAN_ANTHROPIC_API_KEY", "").strip()
+        or os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    )
+
+
 def anthropic_model() -> str:
     return os.environ.get("IDEAMAN_ANTHROPIC_MODEL", "").strip() or ANTHROPIC_MODEL
 
@@ -43,13 +56,13 @@ def anthropic_problem() -> str | None:
     **鍵を入れたのに動かない、を黙って起こさない。** 鍵はあるのに
     パッケージが無いときは、そう言う。
     """
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        return "ANTHROPIC_API_KEY がありません"
+    if not anthropic_key():
+        return "IDEAMAN_ANTHROPIC_API_KEY がありません"
     try:
         import anthropic  # noqa: F401
     except ImportError:
         return (
-            "ANTHROPIC_API_KEY はありますが、anthropic が入っていません: "
+            "鍵はありますが、anthropic が入っていません: "
             'pip install "ideaman[llm]"'
         )
     return None
@@ -94,7 +107,7 @@ def _order() -> list[str]:
 
 def _anthropic_available() -> bool:
     """Anthropic が使える状態か（キーと SDK）。"""
-    if not os.environ.get("ANTHROPIC_API_KEY"):
+    if not anthropic_key():
         return False
     try:
         import anthropic  # noqa: F401
@@ -112,7 +125,7 @@ def _anthropic_complete(
     try:
         import anthropic
 
-        client = anthropic.Anthropic()
+        client = anthropic.Anthropic(api_key=anthropic_key())
         kwargs: dict = {
             "model": anthropic_model(),
             "max_tokens": max_tokens,
@@ -150,7 +163,9 @@ def _local_complete(
     )
     if text is not None:
         return text
-    return local_llm.LocalLLM().complete(system, prompt, max_tokens=max_tokens)
+    return local_llm.LocalLLM().complete(
+        system, prompt, max_tokens=max_tokens, thinking=thinking
+    )
 
 
 def _local_available() -> bool:

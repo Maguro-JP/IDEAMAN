@@ -57,6 +57,16 @@ DUPLICATE_FACTOR = 1.03
 MIN_WEIGHT = 0.2
 MAX_WEIGHT = 5.0
 
+
+def _rating_factor(rated_count: float, score_sum: float) -> float:
+    """評価の平均から、重みに掛ける係数を出す。
+
+    平均が正なら 1 より大きく、負なら 1 より小さい。評価が無い
+    （または平均 0）なら 1.0 で、重みの土台をそのまま使う。
+    """
+    mean = score_sum / (rated_count + RATING_PRIOR)
+    return 1.0 + LIKE_SCALE * mean if mean >= 0 else 1.0 / (1.0 - LIKE_SCALE * mean)
+
 #: 在庫から出すとき、スコアの上から何件までを見て型の重なりを避けるか。
 SERVE_LOOKAHEAD = 8
 
@@ -517,11 +527,16 @@ class Store:
         蓄積は捨てない方針でもある。`chosen` を `kept` に落とすだけ——
         出す対象から外れて、記録には残る。見せたものには触らない。
         """
+        # **LIKE の模様として読まれる文字は逃がす。** `%` や `_` を含む
+        # 語をそのまま埋めると、意図より広い在庫が落ちる。
+        escaped = (
+            term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        )
         cur = self.conn.execute(
             "UPDATE ideas SET verdict = 'kept' "
             "WHERE state = 'unseen' AND verdict = 'chosen' "
-            "AND theme_id = ? AND text LIKE ?",
-            (theme_id, f"%{term}%"),
+            "AND theme_id = ? AND text LIKE ? ESCAPE '\\'",
+            (theme_id, f"%{escaped}%"),
         )
         return cur.rowcount or 0
 
@@ -1215,7 +1230,29 @@ class Store:
         掛け算で積み上げると、多く出た語ほど多く評価されて太る（露出の
         バイアス）。**平均なら露出で増えない。** 何にでも 👍 を押す人の
         もとでは全部の語が同じ平均になるので、差が付かない＝害が無い。
+
+        重みは「土台 × 評価の係数」。土台は初期値（`_seed_weight`）と
+        補強（`reinforce`）が作り、評価は係数だけを差し替える。**係数を
+        重みそのものとして書き直すと、評価のたびに土台が消える**——
+        補強で育った語が、最初の 👍 で初期値同然に戻っていた。土台は
+        今の重みを直前の係数で割って取り戻す。補強は重み全体に掛かる
+        ので、土台側にだけ効いたことになり、順序に依らず積み上がる。
         """
+        before = self.conn.execute(
+            "SELECT weight, rated_count, score_sum FROM weights "
+            "WHERE pool = ? AND term = ?",
+            (pool, term),
+        ).fetchone()
+        if before is None:
+            base = 1.0
+        else:
+            old_count = before["rated_count"] or 0
+            old_factor = (
+                _rating_factor(old_count, before["score_sum"] or 0.0)
+                if old_count
+                else 1.0
+            )
+            base = before["weight"] / old_factor
         self.conn.execute(
             "INSERT INTO weights (pool, term, weight, rated_count, score_sum) "
             "VALUES (?, ?, 1.0, 1, ?) "
@@ -1228,8 +1265,7 @@ class Store:
             "SELECT rated_count, score_sum FROM weights WHERE pool = ? AND term = ?",
             (pool, term),
         ).fetchone()
-        mean = row["score_sum"] / (row["rated_count"] + RATING_PRIOR)
-        weight = 1.0 + LIKE_SCALE * mean if mean >= 0 else 1.0 / (1.0 - LIKE_SCALE * mean)
+        weight = base * _rating_factor(row["rated_count"], row["score_sum"])
         self.conn.execute(
             "UPDATE weights SET weight = ? WHERE pool = ? AND term = ?",
             (min(max(weight, MIN_WEIGHT), MAX_WEIGHT), pool, term),

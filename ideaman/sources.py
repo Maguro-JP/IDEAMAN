@@ -245,6 +245,9 @@ class Harvest:
     compressed: int = 0
     #: 落ちた理由ごとの文の数。
     reasons: Counter[str] = field(default_factory=Counter)
+    #: 材料の切り替えが起きた記録。黙って別の材料に差し替わったことに
+    #: ならないよう、起きたら必ずここに残して報告に出す。
+    switched: list[str] = field(default_factory=list)
     #: 取れなかった題と、その理由。
     failed: list[tuple[str, str]] = field(default_factory=list)
     #: 辿れるリンクが尽きて、頼まれた数に届かなかった。
@@ -260,6 +263,7 @@ class Harvest:
                 f"うち {self.compressed} 件は、規則で取れなかった項目を LLM が"
                 "圧縮した一文（同じ検品は通してある）"
             )
+        lines.extend(f"切り替え: {note}" for note in self.switched)
         if self.failed:
             lines.append(f"取れなかった記事 {len(self.failed)}: {self.failed[0][0]} ほか")
         if self.exhausted:
@@ -387,6 +391,15 @@ def to_yaml(candidates: Iterable[mechanism.Mechanism]) -> str:
 
 #: arXiv の API。arXiv は取得の間隔を 3 秒空けるよう求めている。
 ARXIV_API = "https://export.arxiv.org/api/query"
+
+#: arXiv の RSS。API と同じ新着の要旨が読める、arxiv.org 側の入口。
+#: API が使えないときの切り替え先（`ArxivFeed` を見る）。
+ARXIV_RSS = "https://rss.arxiv.org/rss"
+
+#: arXiv が読めなかったときの代わりの材料。arXiv と同じく研究の要旨が
+#: 読める公開フィード（ScienceDaily の科学ニュース）で、実際に取得
+#: できることを確かめてある（2026-12-02）。
+SUBSTITUTE_FEED_URL = "https://www.sciencedaily.com/rss/top/science.xml"
 
 #: arXiv の取得の間隔（秒）。arXiv の求める 3 秒。
 ARXIV_INTERVAL = 3.0
@@ -566,8 +579,35 @@ class RssFeed(_FeedSource):
         return parse_feed(self._get(self.url))
 
 
+def _arxiv_category(query: str) -> str | None:
+    """検索条件が分野 1 つだけならその分野。RSS で代わりが利くのはこの形だけ。"""
+    matched = re.fullmatch(r"cat:([A-Za-z][A-Za-z0-9.-]*)", query.strip())
+    return matched.group(1) if matched else None
+
+
+#: arXiv の RSS の説明文に付く頭（論文番号と告知の種別）。要旨そのもの
+#: ではないので、抽出器に渡す前に落とす。
+_ARXIV_RSS_HEAD = re.compile(r"^arXiv:\S+\s+Announce Type:\s*\w+\s*Abstract:\s*")
+
+
+def _arxiv_rss_item(item: FeedItem) -> FeedItem:
+    """RSS の項目の説明文から、要旨の前の頭を落とした項目にする。"""
+    return FeedItem(
+        title=item.title, text=_ARXIV_RSS_HEAD.sub("", item.text), link=item.link
+    )
+
+
 class ArxivFeed(_FeedSource):
-    """arXiv の検索 1 件。`query` は API の検索条件（例: `cat:cs.AI`）。"""
+    """arXiv の検索 1 件。`query` は API の検索条件（例: `cat:cs.AI`）。
+
+    **API が使えないときは、同じ分野の RSS に切り替える。**
+    `export.arxiv.org` は、出す側のネットワークによっては 403 を返して
+    一切読めない（2026-12-02 に実測。名乗りを変えても、http にしても
+    同じ）。黙って候補 0 件になるのが一番困るので、分野を 1 つ指す検索
+    については、同じ新着の要旨が読める RSS から読む。切り替えたことは
+    `served_via` に残り、採取の報告に出る。RSS は検索ができないので、
+    分野以外の検索では切り替えず、失敗をそのまま上げる。
+    """
 
     def __init__(
         self,
@@ -581,6 +621,8 @@ class ArxivFeed(_FeedSource):
         super().__init__(fetch, **kwargs)
         self.query = query
         self.max_results = max_results
+        #: どちらの入口で読めたか（`"api"` / `"rss"`）。まだ読めていなければ None。
+        self.served_via: str | None = None
 
     @property
     def name(self) -> str:
@@ -596,7 +638,32 @@ class ArxivFeed(_FeedSource):
                 "sortOrder": "descending",
             }
         )
-        return parse_feed(self._get(f"{ARXIV_API}?{params}"))
+        error: Exception | None = None
+        items: list[FeedItem] = []
+        try:
+            items = parse_feed(self._get(f"{ARXIV_API}?{params}"))
+        except (OSError, ValueError) as exc:
+            error = exc
+        if items:
+            self.served_via = "api"
+            return items
+        category = _arxiv_category(self.query)
+        if category is None:
+            if error is not None:
+                raise error
+            return []
+        try:
+            rss_items = parse_feed(self._get(f"{ARXIV_RSS}/{category}"))
+        except (OSError, ValueError):
+            if error is not None:
+                raise error
+            raise
+        if rss_items:
+            self.served_via = "rss"
+            return [_arxiv_rss_item(item) for item in rss_items[: self.max_results]]
+        if error is not None:
+            raise error
+        return []
 
 
 #: 圧縮を頼むときの system。形の決まりはプロンプト側に書く。
@@ -701,11 +768,16 @@ def collect_feed(
     limit: int = 50,
     progress: Callable[[str], None] | None = None,
     compress: Callable[[str, str, str], mechanism.Mechanism | None] | None = None,
+    fallback_feeds: Iterable[_FeedSource] = (),
 ) -> Harvest:
     """フィードの項目を `count` 件読み、新しい候補を集める。
 
     `saved` は `mechanisms.yaml` の項目。`how` が「もう持っている一文」
     になる。**ここからは何も保存しない**（見た場所を除く）。
+
+    主な材料が 1 件も読めなかったときだけ、`fallback_feeds` の代わりの
+    材料に切り替える。材料が取れないからといって話題を作ることはせず、
+    別の本物の材料を読む。切り替えたことは結果の `switched` に残る。
     """
     if count < 1:
         raise ValueError("読む項目の数は 1 以上にします")
@@ -718,34 +790,46 @@ def collect_feed(
     seen = read_visited(visited_path)
 
     result = Harvest()
-    for feed in feeds:
-        if result.articles >= count:
-            break
-        try:
-            items = feed.items()
-        except (OSError, ValueError) as exc:
-            result.failed.append((feed.name, f"フィードが読めない: {exc}"))
-            continue
-        rng.shuffle(items)
-        for item in items[:per_feed]:
+
+    def run(feed_list: Iterable[_FeedSource]) -> None:
+        for feed in feed_list:
             if result.articles >= count:
-                break
-            if item.link in seen:
+                return
+            try:
+                items = feed.items()
+            except (OSError, ValueError) as exc:
+                result.failed.append((feed.name, f"フィードが読めない: {exc}"))
                 continue
-            seen.add(item.link)
-            remember(visited_path, item.link)
-            before = len(result.candidates)
-            _read(item.title, item.text, item.link, result, known_hows, limit)
-            if len(result.candidates) == before:
-                # 規則では一文が取れなかった項目だけ、LLM の圧縮を試す。
-                made = compress(item.title, item.text, item.link)
-                if made is not None and made.how not in known_hows:
-                    known_hows.add(made.how)
-                    result.candidates.append(made)
-                    result.compressed += 1
-            if progress:
-                found = len(result.candidates)
-                progress(f"{result.articles}/{count} {item.title}: 候補 {found}")
-    else:
-        result.exhausted = result.articles < count
+            if isinstance(feed, ArxivFeed) and feed.served_via == "rss":
+                note = f"{feed.name}: API が使えなかったので、arXiv の RSS に切り替えて読んだ"
+                if note not in result.switched:
+                    result.switched.append(note)
+            rng.shuffle(items)
+            for item in items[:per_feed]:
+                if result.articles >= count:
+                    break
+                if item.link in seen:
+                    continue
+                seen.add(item.link)
+                remember(visited_path, item.link)
+                before = len(result.candidates)
+                _read(item.title, item.text, item.link, result, known_hows, limit)
+                if len(result.candidates) == before:
+                    # 規則では一文が取れなかった項目だけ、LLM の圧縮を試す。
+                    made = compress(item.title, item.text, item.link)
+                    if made is not None and made.how not in known_hows:
+                        known_hows.add(made.how)
+                        result.candidates.append(made)
+                        result.compressed += 1
+                if progress:
+                    found = len(result.candidates)
+                    progress(f"{result.articles}/{count} {item.title}: 候補 {found}")
+
+    run(feeds)
+    if result.articles == 0 and fallback_feeds:
+        fallback_feeds = list(fallback_feeds)
+        names = "、".join(feed.name for feed in fallback_feeds)
+        result.switched.append(f"主な材料が 1 件も読めなかったので、代わりの材料（{names}）に切り替えた")
+        run(fallback_feeds)
+    result.exhausted = result.articles < count
     return result

@@ -1,0 +1,1878 @@
+{
+ "pools": {
+  "concepts": [
+   {
+    "term": "手紙",
+    "domains": [
+     "communication",
+     "analog"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "地図",
+    "domains": [
+     "space",
+     "information"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "検針",
+    "domains": [
+     "physical",
+     "rule"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "待ち時間",
+    "domains": [
+     "time",
+     "ux"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "忘却",
+    "domains": [
+     "memory",
+     "mind"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "台所",
+    "domains": [
+     "daily",
+     "space"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "改札",
+    "domains": [
+     "city",
+     "system"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "回覧板",
+    "domains": [
+     "social",
+     "information"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "図書館",
+    "domains": [
+     "knowledge",
+     "space"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "名前",
+    "domains": [
+     "identity",
+     "language"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "行列",
+    "domains": [
+     "city",
+     "system"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "定員",
+    "domains": [
+     "rule",
+     "space"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "賞味期限",
+    "domains": [
+     "time",
+     "daily"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "名簿",
+    "domains": [
+     "social",
+     "information"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "迷子",
+    "domains": [
+     "space",
+     "emotion"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "目次",
+    "domains": [
+     "information",
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "議事録",
+    "domains": [
+     "language",
+     "memory"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "しおり",
+    "domains": [
+     "memory",
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "通知",
+    "domains": [
+     "ux",
+     "communication"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "待合室",
+    "domains": [
+     "space",
+     "time"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "方言",
+    "domains": [
+     "language",
+     "culture"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "引き出し",
+    "domains": [
+     "daily",
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "時刻表",
+    "domains": [
+     "time",
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "貼り紙",
+    "domains": [
+     "language",
+     "space"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "定食屋",
+    "domains": [
+     "daily",
+     "culture"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "補助輪",
+    "domains": [
+     "learning",
+     "physical"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "交差点",
+    "domains": [
+     "city",
+     "space"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "訃報",
+    "domains": [
+     "social",
+     "emotion"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "潮見表",
+    "domains": [
+     "nature",
+     "time",
+     "information"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "予約席",
+    "domains": [
+     "rule",
+     "space"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "予報",
+    "domains": [
+     "time",
+     "information"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "相槌",
+    "domains": [
+     "communication",
+     "social"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "廃線",
+    "domains": [
+     "city",
+     "memory"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "仕込み",
+    "domains": [
+     "time",
+     "food"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "索引",
+    "domains": [
+     "knowledge",
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "停電",
+    "domains": [
+     "system",
+     "emotion"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "遠回り",
+    "domains": [
+     "space",
+     "play"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "見習い",
+    "domains": [
+     "social",
+     "learning"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "実習",
+    "domains": [
+     "learning",
+     "social"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "借り物",
+    "domains": [
+     "social",
+     "economy"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "早送り",
+    "domains": [
+     "time",
+     "ux"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "剪定",
+    "domains": [
+     "nature",
+     "rule"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "合鍵",
+    "domains": [
+     "trust",
+     "physical"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "給水塔",
+    "domains": [
+     "city",
+     "system"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "当番表",
+    "domains": [
+     "social",
+     "rule",
+     "time"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "端数",
+    "domains": [
+     "economy",
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "手順書",
+    "domains": [
+     "rule",
+     "learning"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "校歌",
+    "domains": [
+     "culture",
+     "memory"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "発酵",
+    "domains": [
+     "nature",
+     "time"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "非常口",
+    "domains": [
+     "system",
+     "space"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "折り返し地点",
+    "domains": [
+     "time",
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "常連",
+    "domains": [
+     "social",
+     "daily"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "見出し",
+    "domains": [
+     "information",
+     "language"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "下足札",
+    "domains": [
+     "physical",
+     "identity"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "番号札",
+    "domains": [
+     "system",
+     "social"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "下書き",
+    "domains": [
+     "creation",
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "空き家",
+    "domains": [
+     "city",
+     "memory"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "口約束",
+    "domains": [
+     "trust",
+     "communication"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "目覚まし",
+    "domains": [
+     "time",
+     "daily"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "相部屋",
+    "domains": [
+     "social",
+     "space"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "校正",
+    "domains": [
+     "language",
+     "rule"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "引っ越し",
+    "domains": [
+     "space",
+     "emotion"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "献立",
+    "domains": [
+     "daily",
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "匿名",
+    "domains": [
+     "identity",
+     "trust"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "棚卸し",
+    "domains": [
+     "economy",
+     "time"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "中古品",
+    "domains": [
+     "economy",
+     "memory"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "待ち合わせ",
+    "domains": [
+     "social",
+     "space"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "検温",
+    "domains": [
+     "physical",
+     "rule"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "敬語",
+    "domains": [
+     "language",
+     "social"
+    ],
+    "kind": "noun"
+   }
+  ],
+  "operations": [
+   {
+    "term": "反転させる",
+    "domains": [
+     "structure"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "半分に削る",
+    "domains": [
+     "structure"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "逆順で始める",
+    "domains": [
+     "time",
+     "structure"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "誰か他人に委ねる",
+    "domains": [
+     "social"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "一切見えなくする",
+    "domains": [
+     "sense"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "一度だけ許す",
+    "domains": [
+     "rule"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "十年後に届ける",
+    "domains": [
+     "time"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "音だけで表す",
+    "domains": [
+     "sense",
+     "sound"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "わざと失敗させる",
+    "domains": [
+     "play",
+     "rule"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "全部公開する",
+    "domains": [
+     "trust",
+     "social"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "数を数えるのをやめる",
+    "domains": [
+     "rule",
+     "information"
+    ],
+    "kind": "phrase"
+   },
+   {
+    "term": "引き継げるようにする",
+    "domains": [
+     "social",
+     "time"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "使い捨てにする",
+    "domains": [
+     "economy",
+     "rule"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "自動で忘れさせる",
+    "domains": [
+     "memory",
+     "rule"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "二人でないと動かなくする",
+    "domains": [
+     "social",
+     "rule"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "遅延させる",
+    "domains": [
+     "time",
+     "ux"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "手で触れるようにする",
+    "domains": [
+     "physical",
+     "sense"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "増殖させる",
+    "domains": [
+     "structure"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "一行だけにする",
+    "domains": [
+     "structure",
+     "language"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "場所に縛りつける",
+    "domains": [
+     "space",
+     "rule"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "天気に連動させる",
+    "domains": [
+     "nature",
+     "system"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "順番待ちを可視化する",
+    "domains": [
+     "system",
+     "ux"
+    ],
+    "kind": "phrase"
+   },
+   {
+    "term": "主役と脇役を入れ替える",
+    "domains": [
+     "story",
+     "structure"
+    ],
+    "kind": "phrase"
+   },
+   {
+    "term": "未完成のまま渡す",
+    "domains": [
+     "creation",
+     "social"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "声に出させる",
+    "domains": [
+     "sound",
+     "social"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "毎回違う姿にする",
+    "domains": [
+     "identity",
+     "play"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "誰のものでもなくする",
+    "domains": [
+     "economy",
+     "trust"
+    ],
+    "kind": "verb"
+   },
+   {
+    "term": "途中から参加できるようにする",
+    "domains": [
+     "time",
+     "social"
+    ],
+    "kind": "verb"
+   }
+  ],
+  "constraints": [
+   {
+    "term": "十秒以内で",
+    "domains": [
+     "time"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "一人きりで",
+    "domains": [
+     "social"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "声だけで",
+    "domains": [
+     "sound",
+     "sense"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "予算ゼロで",
+    "domains": [
+     "economy"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "紙の上だけで",
+    "domains": [
+     "analog",
+     "physical"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "文字を使わずに",
+    "domains": [
+     "language"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "一日一回だけ",
+    "domains": [
+     "time",
+     "rule"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "見知らぬ人と",
+    "domains": [
+     "social",
+     "trust"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "説明書なしで",
+    "domains": [
+     "ux",
+     "learning"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "三つの部品だけで",
+    "domains": [
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "元に戻せない形で",
+    "domains": [
+     "rule",
+     "time"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "誰にも見られずに",
+    "domains": [
+     "trust",
+     "identity"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "十年続く前提で",
+    "domains": [
+     "time"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "子どもにも分かる形で",
+    "domains": [
+     "learning",
+     "language"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "手放すことを前提に",
+    "domains": [
+     "economy",
+     "emotion"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "立ったまま終わる速さで",
+    "domains": [
+     "time",
+     "physical"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "調子の悪い日でも回る形で",
+    "domains": [
+     "rule",
+     "nature"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "自動化を一切使わずに",
+    "domains": [
+     "physical",
+     "economy"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "いつでも後戻りできる形で",
+    "domains": [
+     "rule"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "明日引き継ぐ前提で",
+    "domains": [
+     "social",
+     "learning"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "半分の手間で",
+    "domains": [
+     "economy",
+     "ux"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "失敗しても誰も困らない形で",
+    "domains": [
+     "rule",
+     "trust"
+    ],
+    "kind": "noun"
+   }
+  ],
+  "provocations": [
+   {
+    "term": "それは本当に必要か",
+    "domains": [
+     "rule"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "誰も損をしないか",
+    "domains": [
+     "social",
+     "economy"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "逆に不便にしたらどうなるか",
+    "domains": [
+     "ux",
+     "play"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "百年前ならどうしていたか",
+    "domains": [
+     "time",
+     "culture"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "失われたら誰が困るか",
+    "domains": [
+     "social",
+     "emotion"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "なぜ今まで誰もやらなかったのか",
+    "domains": [
+     "creation"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "最初の一人はどう始めるか",
+    "domains": [
+     "social",
+     "learning"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "途中でやめたらどうなるか",
+    "domains": [
+     "time",
+     "rule"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "それを嫌う人は何を守っているのか",
+    "domains": [
+     "social",
+     "emotion"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "数えられないものは何か",
+    "domains": [
+     "information",
+     "mind"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "静かにやる方法はあるか",
+    "domains": [
+     "sound",
+     "social"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "一番安い版はどんな形か",
+    "domains": [
+     "economy",
+     "structure"
+    ],
+    "kind": "noun"
+   }
+  ],
+  "aspects": [
+   {
+    "term": "順番",
+    "domains": [
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "頻度",
+    "domains": [
+     "time"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "入り口",
+    "domains": [
+     "ux"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "終わり方",
+    "domains": [
+     "ux"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "待ち時間",
+    "domains": [
+     "time",
+     "ux"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "初期状態",
+    "domains": [
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "失敗したときの挙動",
+    "domains": [
+     "rule"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "名前",
+    "domains": [
+     "language"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "単位",
+    "domains": [
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "見た目",
+    "domains": [
+     "art",
+     "ux"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "手数",
+    "domains": [
+     "ux"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "記録の残り方",
+    "domains": [
+     "memory",
+     "information"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "例外の扱い",
+    "domains": [
+     "rule"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "境界",
+    "domains": [
+     "structure",
+     "space"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "一番よく使う部分",
+    "domains": [
+     "ux"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "誰も見ていない部分",
+    "domains": [
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "一番お金がかかっている部分",
+    "domains": [
+     "economy"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "一番遅いところ",
+    "domains": [
+     "time"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "やり直しのきかない部分",
+    "domains": [
+     "rule"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "説明が一番長くなる部分",
+    "domains": [
+     "language",
+     "ux"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "誰も使っていない部分",
+    "domains": [
+     "ux"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "誰が決めるか",
+    "domains": [
+     "social",
+     "rule"
+    ],
+    "kind": "clause"
+   },
+   {
+    "term": "誰が得をしているか",
+    "domains": [
+     "social",
+     "economy"
+    ],
+    "kind": "clause"
+   },
+   {
+    "term": "誰が損をしているか",
+    "domains": [
+     "social",
+     "economy"
+    ],
+    "kind": "clause"
+   },
+   {
+    "term": "何が一番よく壊れるか",
+    "domains": [
+     "rule"
+    ],
+    "kind": "clause"
+   },
+   {
+    "term": "何が一番時間を食っているか",
+    "domains": [
+     "time"
+    ],
+    "kind": "clause"
+   },
+   {
+    "term": "なぜ二度手間になっているか",
+    "domains": [
+     "ux",
+     "structure"
+    ],
+    "kind": "clause"
+   },
+   {
+    "term": "何を諦めて今の形になったか",
+    "domains": [
+     "rule",
+     "memory"
+    ],
+    "kind": "clause"
+   }
+  ],
+  "probes": [
+   {
+    "term": "紙に1枚だけ書いてみる",
+    "domains": [
+     "analog"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "既存のものを1つ選んで作り替える",
+    "domains": [
+     "creation"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "1日だけその運用にしてみる",
+    "domains": [
+     "time"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "一番小さい例で手を動かす",
+    "domains": [
+     "creation"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "誰か1人に見せて反応を見る",
+    "domains": [
+     "social"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "逆の状態を作って比べる",
+    "domains": [
+     "structure"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "5件だけ手で作ってみる",
+    "domains": [
+     "creation"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "今あるログを見返す",
+    "domains": [
+     "information"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "15分だけ試して捨てる",
+    "domains": [
+     "time"
+    ],
+    "kind": "noun"
+   },
+   {
+    "term": "一番困っている場面を1つ書き出す",
+    "domains": [
+     "mind"
+    ],
+    "kind": "noun"
+   }
+  ]
+ },
+ "moods": [
+  "静穏",
+  "挑発",
+  "郷愁",
+  "実務",
+  "夢想",
+  "逆説"
+ ],
+ "templates": [
+  {
+   "id": "swap_aspect",
+   "tone": "proposal",
+   "needs": [
+    "material",
+    "aspect",
+    "operation_v",
+    "probe"
+   ],
+   "text": "{material}の{aspect}を{operation_v}。まず{probe}。"
+  },
+  {
+   "id": "borrow_from",
+   "tone": "proposal",
+   "needs": [
+    "material",
+    "concept_a",
+    "aspect",
+    "probe"
+   ],
+   "text": "{concept_a}のやり方を{material}に持ち込む。見るのは{aspect}。まず{probe}。"
+  },
+  {
+   "id": "mechanism_transfer",
+   "tone": "proposal",
+   "needs": [
+    "material",
+    "mechanism"
+   ],
+   "text": "{mechanism_how}（{mechanism}）。{material}の{mechanism_aspect}で同じことをするなら、何が要るか。"
+  },
+  {
+   "id": "constrained_rebuild",
+   "tone": "proposal",
+   "needs": [
+    "material",
+    "constraint",
+    "aspect",
+    "probe"
+   ],
+   "text": "{constraint}{material}を作り直すとしたら、{aspect}はどうなるか。まず{probe}。"
+  },
+  {
+   "id": "remove_and_see",
+   "tone": "proposal",
+   "needs": [
+    "material",
+    "aspect"
+   ],
+   "text": "{material}から{aspect}を丸ごと取り除く。困る人がいれば、そこが本体。"
+  },
+  {
+   "id": "exaggerate",
+   "tone": "proposal",
+   "needs": [
+    "material",
+    "aspect",
+    "operation"
+   ],
+   "text": "{material}の{aspect}だけを極端にする。{operation}くらいまで。"
+  },
+  {
+   "id": "two_materials",
+   "tone": "proposal",
+   "needs": [
+    "material",
+    "concept_a",
+    "aspect"
+   ],
+   "text": "{material}と{concept_a}は、{aspect}だけ見れば同じではないか。"
+  },
+  {
+   "id": "for_one_person",
+   "tone": "proposal",
+   "needs": [
+    "material",
+    "aspect"
+   ],
+   "text": "いちばんヘビーに使う一人のためだけに{material}を作り直す。まず{aspect}が変わるはず。"
+  },
+  {
+   "id": "question_aspect",
+   "tone": "question",
+   "needs": [
+    "material",
+    "aspect",
+    "provocation"
+   ],
+   "text": "{material}の{aspect}について——{provocation}。"
+  },
+  {
+   "id": "question_assumption",
+   "tone": "question",
+   "needs": [
+    "material",
+    "aspect"
+   ],
+   "text": "{material}の{aspect}は、なぜ今の形なのか。"
+  },
+  {
+   "id": "question_clause",
+   "tone": "question",
+   "needs": [
+    "material",
+    "aspect_q"
+   ],
+   "text": "{material}について、{aspect_q}。いま答えられるか。"
+  },
+  {
+   "id": "question_clause_probe",
+   "tone": "question",
+   "needs": [
+    "material",
+    "aspect_q",
+    "probe"
+   ],
+   "text": "{material}で{aspect_q}。まず{probe}。"
+  },
+  {
+   "id": "question_absence",
+   "tone": "question",
+   "needs": [
+    "material",
+    "concept_a",
+    "aspect"
+   ],
+   "text": "{material}の{aspect}を、{concept_a}のそれと並べてみる。無いものは何か。"
+  },
+  {
+   "id": "question_constrained",
+   "tone": "question",
+   "needs": [
+    "material",
+    "constraint",
+    "provocation"
+   ],
+   "text": "{constraint}{material}を扱うとする。{provocation}。"
+  },
+  {
+   "id": "bare_collision",
+   "tone": "proposal",
+   "needs": [
+    "concept_a",
+    "concept_b",
+    "aspect",
+    "probe"
+   ],
+   "text": "{concept_a}のやり方を{concept_b}に持ち込む。見るのは{aspect}。まず{probe}。"
+  },
+  {
+   "id": "bare_swap",
+   "tone": "proposal",
+   "needs": [
+    "concept_a",
+    "aspect",
+    "operation_v",
+    "probe"
+   ],
+   "text": "{concept_a}の{aspect}を{operation_v}。何が変わるか。まず{probe}。"
+  },
+  {
+   "id": "bare_constrained",
+   "tone": "question",
+   "needs": [
+    "concept_a",
+    "constraint",
+    "aspect"
+   ],
+   "text": "{constraint}{concept_a}を作り直すとしたら、{aspect}はどうなるか。"
+  },
+  {
+   "id": "bare_question",
+   "tone": "question",
+   "needs": [
+    "concept_a",
+    "aspect",
+    "provocation"
+   ],
+   "text": "{concept_a}の{aspect}について——{provocation}。"
+  }
+ ],
+ "mechanisms": [
+  {
+   "subject": "エレベーター",
+   "how": "かごドアの端部には挟まれによる事故を防ぐため、セーフティシューと呼ばれる大きな棒状の安全スイッチが取り付けられている",
+   "aspect": "失敗したときの挙動",
+   "source": "https://ja.wikipedia.org/wiki/エレベーター"
+  },
+  {
+   "subject": "ピアノ",
+   "how": "演奏者から見て右側が開くため、演奏会場では客席に向かって音を発するように、客席から向かって左側に鍵盤が置かれる",
+   "aspect": "見た目",
+   "source": "https://ja.wikipedia.org/wiki/ピアノ"
+  },
+  {
+   "subject": "ラウンドアバウト",
+   "how": "車両がショートカットして走行することを防ぐためわずかな段差を設ける",
+   "aspect": "境界",
+   "source": "https://ja.wikipedia.org/wiki/ラウンドアバウト"
+  },
+  {
+   "subject": "ラウンドアバウト",
+   "how": "錯綜する交錯箇所を減らすことで交差点内での衝突リスクを低下させたり速度抑制による重大事故の減少を目的とする",
+   "aspect": "失敗したときの挙動",
+   "source": "https://ja.wikipedia.org/wiki/ラウンドアバウト"
+  },
+  {
+   "subject": "ラウンドアバウト",
+   "how": "自転車道を分けることで環道の幅員を削減できるほか、横断歩道の手前では躊躇なく速度を落とすことができる",
+   "aspect": "境界",
+   "source": "https://ja.wikipedia.org/wiki/ラウンドアバウト"
+  },
+  {
+   "subject": "冬眠",
+   "how": "カルシウムイオンチャネルは直ちに閉じてイオンが過剰に流入しないようにしている",
+   "aspect": "失敗したときの挙動",
+   "source": "https://ja.wikipedia.org/wiki/冬眠"
+  },
+  {
+   "subject": "冷蔵庫",
+   "how": "新品および使用中の冷蔵庫を車に積んで運ぶ場合、圧縮機の故障を防ぐため「縦積みする」よう指示されている",
+   "aspect": "やり直しのきかない部分",
+   "source": "https://ja.wikipedia.org/wiki/冷蔵庫"
+  },
+  {
+   "subject": "冷蔵庫",
+   "how": "使用済み冷蔵庫を廃棄する場合、庫内への幼児閉じ込め事故を防ぐためドアパッキンを必ず外しておく",
+   "aspect": "終わり方",
+   "source": "https://ja.wikipedia.org/wiki/冷蔵庫"
+  },
+  {
+   "subject": "回転寿司",
+   "how": "注文した品はどの客のものか分かるように、席を示す色や番号が表示された器に載せてレーン上を運ばれてくる",
+   "aspect": "名前",
+   "source": "https://ja.wikipedia.org/wiki/回転寿司"
+  },
+  {
+   "subject": "将棋",
+   "how": "成駒は元の駒を裏返して配置することで表示される",
+   "aspect": "見た目",
+   "source": "https://ja.wikipedia.org/wiki/将棋"
+  },
+  {
+   "subject": "手術",
+   "how": "外来菌による感染を防ぐため、手術は無菌の領域を形成して行われる",
+   "aspect": "境界",
+   "source": "https://ja.wikipedia.org/wiki/手術"
+  },
+  {
+   "subject": "持ち時間",
+   "how": "1890年代ごろからは時計を改造したチェスクロックが考案され、対局者がボタンを押すことで外部の干渉を無くすことができた",
+   "aspect": "境界",
+   "source": "https://ja.wikipedia.org/wiki/持ち時間"
+  },
+  {
+   "subject": "時計",
+   "how": "目盛りの線を細かく刻むことで太陽を漠然と目視するよりも、時刻を細かく把握できるようになった",
+   "aspect": "単位",
+   "source": "https://ja.wikipedia.org/wiki/時計"
+  },
+  {
+   "subject": "時計",
+   "how": "実際の月相は、月を楕円弧状に光と影の部分に分けるが、「ムーンフェイズ」は月食と同様に円を円で隠すことで月相を表現している",
+   "aspect": "見た目",
+   "source": "https://ja.wikipedia.org/wiki/時計"
+  },
+  {
+   "subject": "消化",
+   "how": "中には、自身には消化できないものを分解するために、微生物などを消化管内に共生させている動物もいる",
+   "aspect": "手数",
+   "source": "https://ja.wikipedia.org/wiki/消化"
+  },
+  {
+   "subject": "消防",
+   "how": "アウグストゥスの消防の人員は火事を知らせるために、動くと音が出る金具が付いた制服を着ていた",
+   "aspect": "手数",
+   "source": "https://ja.wikipedia.org/wiki/消防"
+  },
+  {
+   "subject": "灌漑",
+   "how": "点滴灌漑では、適当な間隔で若干水を多めに流すことで蓄積した塩分を流すという方法がよく使われる",
+   "aspect": "頻度",
+   "source": "https://ja.wikipedia.org/wiki/灌漑"
+  },
+  {
+   "subject": "緊急地震速報",
+   "how": "「緊急地震速報」は、まず地震が発生したことをいち早く知らせるための第1報を優先的に発表する",
+   "aspect": "順番",
+   "source": "https://ja.wikipedia.org/wiki/緊急地震速報"
+  },
+  {
+   "subject": "金庫",
+   "how": "西洋の金庫では破錠を防ぐために錠を厚い鉄の壁の内部に収めているものが多い",
+   "aspect": "境界",
+   "source": "https://ja.wikipedia.org/wiki/金庫"
+  },
+  {
+   "subject": "閘門",
+   "how": "船の動揺を抑えるために、閘室の側面に多数分散させて閘渠の口を設けることで、水の勢いを分散させるように設計することもある",
+   "aspect": "入り口",
+   "source": "https://ja.wikipedia.org/wiki/閘門"
+  },
+  {
+   "subject": "閘門",
+   "how": "閘室の側壁を共用にすることで建設費を抑えることができる",
+   "aspect": "一番お金がかかっている部分",
+   "source": "https://ja.wikipedia.org/wiki/閘門"
+  },
+  {
+   "subject": "オルゴール",
+   "how": "カードを変えることで演奏する曲を変えられる",
+   "aspect": "単位",
+   "source": "https://ja.wikipedia.org/wiki/オルゴール"
+  },
+  {
+   "subject": "コーヒー",
+   "how": "インスタントコーヒーなど工業的生産の場では、香味等の品質を保つため8つ以上のタイプの豆が混合される",
+   "aspect": "例外の扱い",
+   "source": "https://ja.wikipedia.org/wiki/コーヒー"
+  },
+  {
+   "subject": "シートベルト",
+   "how": "引き出したベルトを任意の位置で停止させることで自動的にロックする",
+   "aspect": "失敗したときの挙動",
+   "source": "https://ja.wikipedia.org/wiki/シートベルト"
+  },
+  {
+   "subject": "シートベルト",
+   "how": "単にベルトをロックするのではなく、積極的に巻き取って乗員を座席に固定することを目的とする",
+   "aspect": "失敗したときの挙動",
+   "source": "https://ja.wikipedia.org/wiki/シートベルト"
+  },
+  {
+   "subject": "トランペット",
+   "how": "異なる種類の弱音器に付け換えることによって音色を瞬時に変化させることもできる",
+   "aspect": "待ち時間",
+   "source": "https://ja.wikipedia.org/wiki/トランペット"
+  },
+  {
+   "subject": "ビール",
+   "how": "麦芽の製法は種子に水と空気を与えて発芽させ、発酵過程に入る前に麦芽の成長を止めるため窯内で乾燥焙煎させる",
+   "aspect": "終わり方",
+   "source": "https://ja.wikipedia.org/wiki/ビール"
+  },
+  {
+   "subject": "ボールペン",
+   "how": "ノック式はドライアップしにくいインクの配合や、ばねでボールを押し出し非筆記時に隙間を封じることでドライアップを防いでいる",
+   "aspect": "終わり方",
+   "source": "https://ja.wikipedia.org/wiki/ボールペン"
+  },
+  {
+   "subject": "マークシート",
+   "how": "読み取り時の光の乱反射による誤読を防ぐために白色度の低い紙が用いられる",
+   "aspect": "失敗したときの挙動",
+   "source": "https://ja.wikipedia.org/wiki/マークシート"
+  },
+  {
+   "subject": "ミシン",
+   "how": "一つ前の縫い目のループの中に次の縫い目のループを通すことにより、糸の抜けを阻止する",
+   "aspect": "順番",
+   "source": "https://ja.wikipedia.org/wiki/ミシン"
+  },
+  {
+   "subject": "ヴァイオリン",
+   "how": "経年の歪みを防ぐため、予め長期間天然乾燥されるが、現在では乾燥釜をつかった強制乾燥によるKW材を使用する場合も多い",
+   "aspect": "初期状態",
+   "source": "https://ja.wikipedia.org/wiki/ヴァイオリン"
+  },
+  {
+   "subject": "人工呼吸器",
+   "how": "駆動部をなくすことで、性能の信頼性を高め、メンテナンスを最小限に抑えることができた",
+   "aspect": "手数",
+   "source": "https://ja.wikipedia.org/wiki/人工呼吸器"
+  },
+  {
+   "subject": "人工呼吸器",
+   "how": "可動部を減らすことで製造コストを削減し、耐久性も向上させた",
+   "aspect": "一番お金がかかっている部分",
+   "source": "https://ja.wikipedia.org/wiki/人工呼吸器"
+  },
+  {
+   "subject": "体温計",
+   "how": "実測・予測を切り替えたり、予測式としての計測終了の合図があった後も、計測を継続することで精度を向上させる機種もある",
+   "aspect": "終わり方",
+   "source": "https://ja.wikipedia.org/wiki/体温計"
+  },
+  {
+   "subject": "体温計",
+   "how": "消毒用薬剤の不足するような場所では、接触による感染症等を防ぐために5cmほど離れた場所から測定することもある",
+   "aspect": "境界",
+   "source": "https://ja.wikipedia.org/wiki/体温計"
+  },
+  {
+   "subject": "印鑑",
+   "how": "個人・官職・団体の印として公私の文書に押して特有の痕跡を残すことにより、その責任や権威を証明する事に用いる",
+   "aspect": "記録の残り方",
+   "source": "https://ja.wikipedia.org/wiki/印鑑"
+  },
+  {
+   "subject": "印鑑",
+   "how": "古くは、印影と印章の所有者を一致させるために、印影を登録させた",
+   "aspect": "記録の残り方",
+   "source": "https://ja.wikipedia.org/wiki/印鑑"
+  },
+  {
+   "subject": "心肺蘇生法",
+   "how": "二次災害を防ぐため、まず周囲の安全を確認する",
+   "aspect": "順番",
+   "source": "https://ja.wikipedia.org/wiki/心肺蘇生法"
+  },
+  {
+   "subject": "滑車",
+   "how": "フランジと溝を持たないドラム型プーリーの場合、平ベルトをその中央に保つためにやや凸面にしておくことが多い",
+   "aspect": "初期状態",
+   "source": "https://ja.wikipedia.org/wiki/滑車"
+  },
+  {
+   "subject": "火消",
+   "how": "江戸市中の再建では、大名屋敷・旗本屋敷や寺社の一部を郊外に移転させ、延焼を防ぐための火除地を確保した",
+   "aspect": "境界",
+   "source": "https://ja.wikipedia.org/wiki/火消"
+  },
+  {
+   "subject": "献血",
+   "how": "成分献血は回復に時間を要する赤血球を献血者に戻すため、全血献血に比べてより多くの血小板や血漿を採血可能となる",
+   "aspect": "一番遅いところ",
+   "source": "https://ja.wikipedia.org/wiki/献血"
+  },
+  {
+   "subject": "献血",
+   "how": "エイズ検査目的の献血を防ぐためにHIVは異常が認められても通知されない",
+   "aspect": "例外の扱い",
+   "source": "https://ja.wikipedia.org/wiki/献血"
+  },
+  {
+   "subject": "聴診器",
+   "how": "皮膚に接触する際に冷たくないように、ゴムのリングが金属製の円形部を囲んでいるものが多い",
+   "aspect": "入り口",
+   "source": "https://ja.wikipedia.org/wiki/聴診器"
+  },
+  {
+   "subject": "聴診器",
+   "how": "チェストピースを押さえる圧を調節することで、高調音と低調音を聞き分ける機能をもたせたダイアフラムもある",
+   "aspect": "手数",
+   "source": "https://ja.wikipedia.org/wiki/聴診器"
+  },
+  {
+   "subject": "自動列車停止装置",
+   "how": "国鉄ATSのB型と同様にレールに常に電流を流し、電流を切ることによって信号を送っている",
+   "aspect": "失敗したときの挙動",
+   "source": "https://ja.wikipedia.org/wiki/自動列車停止装置"
+  },
+  {
+   "subject": "自動販売機",
+   "how": "新聞の一面を陳列するために、一部だけはケースの透明な窓を内側から覆う形で置いてあり、最後の購入者はその新聞を取り出す",
+   "aspect": "終わり方",
+   "source": "https://ja.wikipedia.org/wiki/自動販売機"
+  },
+  {
+   "subject": "自転車",
+   "how": "クランクを逆転させることで作動するコースターブレーキと呼ばれるものも一部で採用されている",
+   "aspect": "手数",
+   "source": "https://ja.wikipedia.org/wiki/自転車"
+  },
+  {
+   "subject": "落語",
+   "how": "視線や体勢の角度を変えることで、登場人物の間の遠近や位置関係を表現することもできる",
+   "aspect": "見た目",
+   "source": "https://ja.wikipedia.org/wiki/落語"
+  },
+  {
+   "subject": "道の駅",
+   "how": "無料区間の高速道路/高規格道路のインターチェンジに隣接して設置することで、SA/PAの役割も同時に果たす",
+   "aspect": "入り口",
+   "source": "https://ja.wikipedia.org/wiki/道の駅"
+  },
+  {
+   "subject": "鷹狩",
+   "how": "古代には専門職としての鷹匠が生まれるとともに、獲物の減少を防ぐため禁野という一般の出入りを制限する禁猟区が設けられた",
+   "aspect": "境界",
+   "source": "https://ja.wikipedia.org/wiki/鷹狩"
+  },
+  {
+   "subject": "ICカード乗車券",
+   "how": "不正乗車を防ぐため、自動改札機でカードの入場処理と出場処理を交互に行わなければ改札機を通過できなくしている事業者もある",
+   "aspect": "順番",
+   "source": "https://ja.wikipedia.org/wiki/ICカード乗車券"
+  },
+  {
+   "subject": "トイレ",
+   "how": "ドアも完全に視線を遮るものではなく、足の部分は外部から見える形式のものが多い",
+   "aspect": "見た目",
+   "source": "https://ja.wikipedia.org/wiki/トイレ"
+  },
+  {
+   "subject": "トランプ",
+   "how": "上下逆に持ったときにひっくり返す手間を省くため、絵札には上下に2つの半身像が描かれていることが多い",
+   "aspect": "手数",
+   "source": "https://ja.wikipedia.org/wiki/トランプ"
+  },
+  {
+   "subject": "歌舞伎",
+   "how": "手前側と向こう側に2つの場面の装置を仕込んでおき、回転させることによって素早く場面転換ができる",
+   "aspect": "待ち時間",
+   "source": "https://ja.wikipedia.org/wiki/歌舞伎"
+  },
+  {
+   "subject": "洗濯機",
+   "how": "最近では、液体を封入した環を使い、それを脱水槽と同時に回すことで全体としてバランスが取れるようにしていることが多い",
+   "aspect": "例外の扱い",
+   "source": "https://ja.wikipedia.org/wiki/洗濯機"
+  },
+  {
+   "subject": "能",
+   "how": "能の作者は典拠の筋をそのまま再現するのではなく、語る人物や描く時間を選び直して一曲を構成した",
+   "aspect": "説明が一番長くなる部分",
+   "source": "https://ja.wikipedia.org/wiki/能"
+  },
+  {
+   "subject": "花札",
+   "how": "不正を疑われないように、ひとりで札を混ぜて配ったりせず、3人の分担作業で行うことを推奨する",
+   "aspect": "手数",
+   "source": "https://ja.wikipedia.org/wiki/花札"
+  },
+  {
+   "subject": "Spectrum Adaptation of AI-Native Autoencoder Communications with Transfer Learning",
+   "how": "AWGNpretrainedモデルから始め、一部層だけ学習し残りを固定することで、誤り率を改善する",
+   "aspect": "壊さない直し",
+   "source": "https://arxiv.org/abs/2611.34942v1"
+  },
+  {
+   "subject": "Probing Visual Idiosyncrasies in Text-to-Image Models",
+   "how": "画像を解析することで、低層のテクスチャや配置を切り替えることで、モデルを正確に特定する",
+   "aspect": "見分け",
+   "source": "https://arxiv.org/abs/2611.34843v1"
+  },
+  {
+   "subject": "Seeing the Right Context: Grounded On-Policy Distillation for Remote Sensing",
+   "how": "空間参照を明示して教師を修正し、次文字分布をシフトさせることで",
+   "aspect": "位置",
+   "source": "https://arxiv.org/abs/2611.34700v1"
+  }
+ ]
+}

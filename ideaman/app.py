@@ -29,8 +29,15 @@ log = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 def stock_size() -> int:
-    """起動時にこの件数まで在庫を作る。0 なら補充しない。"""
-    return int(os.environ.get("IDEAMAN_STOCK", service.DEFAULT_STOCK))
+    """起動時にこの件数まで在庫を作る。0 なら補充しない。
+
+    **数として読めない値が入っていても起動は止めない**（runner 側と
+    同じ守り方）。環境変数の打ち間違いで常駐が丸ごと落ちるほうが困る。
+    """
+    try:
+        return int(os.environ.get("IDEAMAN_STOCK", service.DEFAULT_STOCK))
+    except ValueError:
+        return service.DEFAULT_STOCK
 
 
 def scan_root() -> Path | None:

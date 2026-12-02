@@ -118,9 +118,22 @@ class LocalLLM:
         return bool(self.models())
 
     def complete(
-        self, system: str, prompt: str, *, max_tokens: int = MAX_TOKENS
+        self,
+        system: str,
+        prompt: str,
+        *,
+        max_tokens: int = MAX_TOKENS,
+        thinking: str = "default",
     ) -> str | None:
-        """1 回だけ文章を頼む。取れなければ None（呼び出し側は素の文を使う）。"""
+        """1 回だけ文章を頼む。取れなければ None（呼び出し側は素の文を使う）。
+
+        `thinking="disabled"` のときは、思考を切るようサーバーにも伝える
+        （Ollama の `think: false`。自前ランナーの `enable_thinking: False`
+        と同じ役目）。**窓口（`llm`）から渡っていなかった**ため、選別など
+        思考が要らない呼び出しでも、思考型の模型は上限いっぱい考えて
+        本文が空になりえた。既定（`default`）では何も足さない——従来の
+        要求とバイト単位で同じにする。
+        """
         model = self.model()
         if model is None:
             return None
@@ -133,6 +146,8 @@ class LocalLLM:
             "stream": False,
             "options": {"num_predict": max_tokens},
         }
+        if thinking == "disabled":
+            payload["think"] = False
         try:
             body = self._request(
                 "POST",

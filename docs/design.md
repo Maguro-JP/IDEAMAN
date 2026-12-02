@@ -44,7 +44,7 @@ IDEAMAN は「行き詰まったときにきっかけを渡す」ための、思
 | AI | どこにあるか | つなぎ方 |
 |---|---|---|
 | ローカル LLM | ツールの中。外に出ない | ツールが持っている関数を `connectors.local(...)` で渡す |
-| サーバー（Claude、自分で立てる AI サーバー） | 外 | `connectors.anthropic()`（鍵は `ANTHROPIC_API_KEY`）、`connectors.openai_compatible(...)` |
+| サーバー（Claude、自分で立てる AI サーバー） | 外 | `connectors.anthropic()`（鍵は `IDEAMAN_ANTHROPIC_API_KEY`）、`connectors.openai_compatible(...)` |
 
 `connectors.first(ローカル, サーバー)` で、ローカルを先に試し、答えが無いときだけサーバーに頼みます。
 どれも無いとき、落ちたときは、AI を通さない型のまま出します。
@@ -68,7 +68,8 @@ IDEAMAN は「行き詰まったときにきっかけを渡す」ための、思
 
 ## 環境変数
 
-鍵の名前は、ほかの自作ツールと同じにします（FX と同じ `ANTHROPIC_API_KEY`）。
+鍵の名前は、ほかの自作ツールと同じ形にします。FX が `TRENDFX_ANTHROPIC_API_KEY` なので、IDEAMAN は
+`IDEAMAN_ANTHROPIC_API_KEY` です。クラウドのセッションには `ANTHROPIC_API_KEY` という名前の変数が届きません。
 一覧は `.env.example` と README の「設定」にあります。
 
 ## Python 版と TypeScript 版の違い
