@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import os
 import time
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from datetime import time as dtime
 
 from . import service
@@ -63,18 +63,29 @@ def due_now(
     直近の配信時刻を過ぎていて、かつその時刻より後にまだ配っていなければ配る。
     落ちていた間の分をまとめて撃たないよう、**遡って配るのは最後の1回分だけ**。
     """
-    today = now.date()
-    passed = [datetime.combine(today, t) for t in schedule]
-    passed = [p for p in passed if p <= now]
+    # **比較は tz 付き UTC に揃える。** `last_sent` は store が UTC
+    # （tz 付き）で返し、`now` は手元の時刻（tz なし）で来る。tz を
+    # 剥がして比べると時差のぶんだけ判定がずれる（JST では 9 時間）。
+    # 配信時刻は手元の壁時計の約束なので、手元の日付で組み立ててから
+    # UTC に直して比べる。tz なしの `last_sent` は手元の時刻として読む
+    # （`astimezone` の既定の解釈）。
+    local_now = now.astimezone()
+    today = local_now.date()
+    passed = [
+        datetime.combine(today, t, tzinfo=local_now.tzinfo) for t in schedule
+    ]
+    passed = [p for p in passed if p <= local_now]
     if not passed:
         # 今日はまだ一度も時刻が来ていない。昨日の最後の時刻を見る。
-        yesterday = datetime.combine(today - timedelta(days=1), schedule[-1])
+        yesterday = datetime.combine(
+            today - timedelta(days=1), schedule[-1], tzinfo=local_now.tzinfo
+        )
         passed = [yesterday]
 
     latest = passed[-1]
     if last_sent is None:
         return True
-    return last_sent.replace(tzinfo=None) < latest
+    return last_sent.astimezone(UTC) < latest.astimezone(UTC)
 
 
 class Worker:

@@ -363,7 +363,19 @@ def combine(
                         break
                     other = _weighted_choice(rng, pool, weights)
                 if other.term == kept:
-                    other = next(t for t in pool if t.term != kept)
+                    # **プールが引き継ぎ語だけだと、ここで StopIteration に
+                    # なる**（分野絞り＋材料の除外で実際に起こる）。まず
+                    # プール内の別の語を探し、無ければ絞っていない概念
+                    # プールから引き直す（`_pool_for_slot` と同じ考え方:
+                    # 文が作れないより、語が偏るほうがまし）。
+                    other = next(
+                        (t for t in pool if t.term != kept), None
+                    ) or _weighted_choice(
+                        rng,
+                        _without(lexicon.pool("concepts"), avoid | {kept})
+                        or pool,
+                        weights,
+                    )
                 a_term, b_term = kept, other.term
             else:
                 a, b = _pick_far_pair(rng, pool, weights)

@@ -163,7 +163,9 @@ def _local_complete(
     )
     if text is not None:
         return text
-    return local_llm.LocalLLM().complete(system, prompt, max_tokens=max_tokens)
+    return local_llm.LocalLLM().complete(
+        system, prompt, max_tokens=max_tokens, thinking=thinking
+    )
 
 
 def _local_available() -> bool:

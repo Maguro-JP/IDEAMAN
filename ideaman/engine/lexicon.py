@@ -11,6 +11,8 @@ from pathlib import Path
 
 import yaml
 
+from ..mechanism import reject_reason
+
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 #: 抽選対象になる語彙プールの名前。テンプレの needs で使う名前とは
@@ -76,6 +78,43 @@ class Lexicon:
         return tuple(t for t in self.templates if t.tone == tone)
 
 
+def _noun_aspects(data_dir: Path) -> frozenset[str] | None:
+    """語彙にある名詞の側面の一覧。読めなければ None（側面の検証はしない）。
+
+    側面は読んで付けた判定で、語彙に無い語を書くと「通知の〇〇で」が
+    意味を成さなくなる（`tests/test_mechanism.py` の規約）。
+    """
+    path = data_dir / "lexicon.yaml"
+    if not path.is_file():
+        return None
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError:
+        return None
+    return frozenset(
+        str(item["term"])
+        for item in raw.get("aspects") or []
+        if item.get("term") and item.get("kind", "noun") == "noun"
+    )
+
+
+def _mechanism_ok(item: dict, noun_aspects: frozenset[str] | None) -> bool:
+    """保存した一文が、生成に使う規約を満たしているか。
+
+    **ファイルに残っていても、規約に合わない一文は引かない。** arXiv から
+    採った3件が、出典の形（Wikipedia ではない）・側面（語彙に無い）・
+    文の形の規約を破ったままプールに入り、断片文がそのまま利用者に
+    届いていた。データは消さない——直せば引かれるようになる（側面の
+    付いていない一文と同じ扱い）。
+    """
+    source = str(item.get("source") or "")
+    if not source.startswith("https://ja.wikipedia.org/wiki/"):
+        return False
+    if noun_aspects is not None and item.get("aspect") not in noun_aspects:
+        return False
+    return reject_reason(str(item.get("how") or "")) is None
+
+
 def load_mechanisms(path: Path | None = None) -> tuple[Term, ...]:
     """外の世界から採った「仕組みの一文」を読む。
 
@@ -88,6 +127,7 @@ def load_mechanisms(path: Path | None = None) -> tuple[Term, ...]:
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     # 一番上は `mechanisms:` のキー（lexicon.yaml の `concepts:` と同じ形）。
     raw = raw.get("mechanisms") or []
+    noun_aspects = _noun_aspects(path.parent)
     return tuple(
         Term(
             term=item["subject"],
@@ -102,7 +142,9 @@ def load_mechanisms(path: Path | None = None) -> tuple[Term, ...]:
         # **側面の付いていない一文は引かない。** 物の構造の話（閘門の浮函、
         # 滑車）は材料に移しにくく、的も名指しできない。ファイルには残す——
         # 読み直して付ければ引かれるようになる。
+        # 規約に合わない一文も同じく引かない（`_mechanism_ok`）。
         if item.get("subject") and item.get("how") and item.get("aspect")
+        and _mechanism_ok(item, noun_aspects)
     )
 
 
