@@ -51,7 +51,9 @@ def test_procedure_resource_is_the_skill_document():
     skill_md = (ROOT / "skill" / "SKILL.md").read_text(encoding="utf-8")
     assert text == skill_md
     # 手順の段が全部あること。段が欠けた手順は手順ではない。
-    for heading in ("材料を受け取る", "語を衝突させる", "連鎖させる", "選ぶ", "仕上げる", "渡して育てる"):
+    for heading in (
+        "材料を受け取る", "語を衝突させる", "連鎖させる", "選ぶ", "仕上げる", "渡して育てる",
+    ):
         assert f"## {heading}" in text
 
 
@@ -82,6 +84,10 @@ def test_combine_rejects_empty_materials_as_a_tool_error():
 
 
 def test_prompt_carries_the_procedure_steps():
-    got = call("prompts/get", name="ideaman_idea", arguments={"theme": "絵を描く道具", "materials": "線画,検品"})
+    got = call(
+        "prompts/get",
+        name="ideaman_idea",
+        arguments={"theme": "絵を描く道具", "materials": "線画,検品"},
+    )
     text = got["messages"][0]["content"]["text"]
     assert "線画,検品" in text and "側面" in text
