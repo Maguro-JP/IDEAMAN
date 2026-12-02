@@ -12,7 +12,6 @@ from datetime import time as dtime
 import pytest
 import yaml
 
-
 # --- 1. mechanisms.yaml の規約違反がプールに入らない -------------------------
 
 
