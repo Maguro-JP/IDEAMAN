@@ -185,10 +185,20 @@ def find_binary() -> Path | None:
 
 
 def _free_port() -> int:
-    """空いているポートを 1 つ取る。"""
+    """空いているポートを 1 つ取る。
+
+    取るだけでは押さえられない（bind して即解放するので、実際に使う側が
+    bind するまでの間に他が取ることがある）。競合したときの復旧は
+    `RunnerServer.ensure_started` の別ポートでの再試行が担う。
+    """
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
+
+
+#: 起動の試行回数。子プロセスが起動中に終わったら（ポート競合の典型）、
+#: 別のポートを取り直してここまで再試行する。
+START_ATTEMPTS = 3
 
 
 # ---------------------------------------------------------------------------
@@ -234,12 +244,35 @@ class RunnerServer:
         return True
 
     def ensure_started(self) -> bool:
-        """サーバーを起こす。既に起きていれば何もしない。成否を返す。"""
+        """サーバーを起こす。既に起きていれば何もしない。成否を返す。
+
+        子プロセスが起動中に終わったら、ポート競合（取ったポートを実際に
+        bind する前に他に取られた）とみて、別のポートを取り直して
+        `START_ATTEMPTS` 回まで再試行する。起動が時間切れのとき（プロセスは
+        生きている）は二重に起こさないよう再試行しない。
+        """
         if self._proc is not None and self._proc.poll() is None:
             return True
         if self.healthy():
             # 別の機会に起こした自前のサーバーが生きている。
             return True
+        for attempt in range(START_ATTEMPTS):
+            if attempt:
+                self.port = _free_port()
+                if self.healthy():
+                    # 取り直したポートに自前のサーバーが既に生きている。
+                    return True
+            if self._start_once():
+                return True
+            if self._proc is None or self._proc.poll() is None:
+                # 起動そのものが失敗したか、生きているのに応答が無い。
+                # 別ポートで起こし直しても解決しないので諦める。
+                return False
+            # 子プロセスが起動中に終わった。次の周で別ポートを試す。
+        return False
+
+    def _start_once(self) -> bool:
+        """今のポートで 1 回だけ起動を試み、健康確認まで待つ。"""
         command = [
             str(self.binary),
             "-m",
