@@ -167,6 +167,61 @@ def test_ensure_started_fails_when_the_process_exits(tmp_path):
     assert server.ensure_started() is False
 
 
+def test_ensure_started_retries_on_another_port_when_the_first_process_exits(
+    tmp_path, monkeypatch
+):
+    """ポートは取るだけでは押さえられない（bind して即解放するので、実際に
+    サーバーが bind するまでの間に他が取ることがある）。競合して子プロセスが
+    起動中に終わったら、諦めずに別のポートを取り直して再試行すること。"""
+    free_ports = iter([18124, 18125, 18126])
+    monkeypatch.setattr(runner, "_free_port", lambda: next(free_ports))
+    state = {"up": False}
+    commands = []
+
+    def request(method, url, body, timeout):
+        if not state["up"]:
+            raise OSError("繋がらない")
+        return b"{}"
+
+    def popen(command, **kwargs):
+        commands.append(command)
+        if len(commands) == 1:
+            # 最初のポートは競合で取られていて、サーバーが即終了する。
+            return FakeProc(exit_code=1)
+        state["up"] = True
+        return FakeProc()
+
+    server = _server(tmp_path, request=request, popen=popen)
+    assert server.ensure_started() is True
+    assert len(commands) == 2
+    ports = [c[c.index("--port") + 1] for c in commands]
+    assert ports[0] == "18123"
+    assert ports[1] != "18123"
+    assert server.port == int(ports[1])
+    assert server.base_url == f"http://127.0.0.1:{ports[1]}"
+
+
+def test_ensure_started_gives_up_after_retrying_other_ports(tmp_path, monkeypatch):
+    """別ポートで再試行しても子プロセスが毎回終わるなら、無限に繰り返さず
+    False を返すこと（模型が壊れている等の、ポート以外の失敗を隠さない）。"""
+    free_ports = iter([18124, 18125, 18126, 18127])
+    monkeypatch.setattr(runner, "_free_port", lambda: next(free_ports))
+    commands = []
+
+    def request(method, url, body, timeout):
+        raise OSError("繋がらない")
+
+    def popen(command, **kwargs):
+        commands.append(command)
+        return FakeProc(exit_code=1)
+
+    server = _server(tmp_path, request=request, popen=popen)
+    assert server.ensure_started() is False
+    assert 2 <= len(commands) <= 3
+    ports = [c[c.index("--port") + 1] for c in commands]
+    assert len(set(ports)) == len(ports)  # 毎回違うポートで試す
+
+
 # ---------------------------------------------------------------------------
 # 文章を頼む
 # ---------------------------------------------------------------------------

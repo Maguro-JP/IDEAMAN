@@ -10,11 +10,25 @@
 from __future__ import annotations
 
 import logging
+import os
 
 from .. import llm
 from .combinator import IdeaSeed
 
 log = logging.getLogger(__name__)
+
+#: 仕上げで 1 回の要求に待つ上限（秒）。`IDEAMAN_POLISH_TIMEOUT` で変える。
+#:
+#: **上限なし（窓口の既定は自前ランナーで 600 秒）のままでは、朝配信で
+#: 仕上げが時間切れになり、素の型文がそのまま届いていた**（2026-12-02
+#: 朝の配信で実際に起きた）。仕上げは 1〜2 文の短い頼みなので、
+#: この上限で十分に返る。上限を過ぎたら空と同じく「作れなかった」
+#: として扱い、頼み直しと代替（`service._close_chain`）に回す。
+def _polish_timeout() -> float:
+    try:
+        return float(os.environ.get("IDEAMAN_POLISH_TIMEOUT", "150"))
+    except ValueError:
+        return 150.0
 
 SYSTEM = """\
 あなたはアイデアの種を短い日本語に整える編集者です。ユーザーの質問に答える\
@@ -71,8 +85,16 @@ def refine(seed: IdeaSeed, text: str) -> tuple[str, str]:
     """種と素の文章を受け取り、`(文章, source)` を返す。
 
     `source` は `llm`（磨いた）か `engine`（そのまま）。失敗時は必ず後者。
+
+    頼み方は窓口の空応答の決まり（`llm.complete_bounded`）を通す:
+    空が返ったら思考を切って短く頼み直し、1 回の要求には
+    `_polish_timeout()` の上限を付ける。それでも磨けなければ
+    `engine` を返し、呼び出し側（`service._close_chain`）が
+    型文のまま出さずに済む代替に回す。
     """
-    refined = llm.complete(SYSTEM, _prompt(seed, text))
+    refined = llm.complete_bounded(
+        SYSTEM, _prompt(seed, text), timeout=_polish_timeout()
+    )
     if refined is not None and usable(refined, text):
         return refined, "llm"
     return text, "engine"

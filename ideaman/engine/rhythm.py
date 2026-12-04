@@ -317,7 +317,14 @@ def draw_weight(
         # 「ふとしたときに思いつく」のはここでも同じなので下駄を乗せる。
         # ただし**明けた直後の数本だけ**。時計が来るまで乗せ続けると、
         # その語だけが延々と目立つ。
-        overshoot = (chains_since or 0) - dormancy_chains_for(stall_count)
+        if chains_since is None:
+            # どの連鎖で眠ったか分からない語（移行した DB）。
+            # 抑え込まないために起きている扱いにはするが、連鎖で
+            # 明けたわけではないので下駄は乗せない。`or 0` で数えると
+            # overshoot が負になって、休眠期間（最大7日）ずっと
+            # 下駄が乗り続けてしまう。
+            return weight
+        overshoot = chains_since - dormancy_chains_for(stall_count)
         return weight * REVIVAL_BOOST if overshoot <= REVIVAL_WINDOW_CHAINS else weight
 
     if now - dormant_until <= REVIVAL_WINDOW:

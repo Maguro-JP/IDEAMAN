@@ -185,10 +185,20 @@ def find_binary() -> Path | None:
 
 
 def _free_port() -> int:
-    """空いているポートを 1 つ取る。"""
+    """空いているポートを 1 つ取る。
+
+    取るだけでは押さえられない（bind して即解放するので、実際に使う側が
+    bind するまでの間に他が取ることがある）。競合したときの復旧は
+    `RunnerServer.ensure_started` の別ポートでの再試行が担う。
+    """
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
+
+
+#: 起動の試行回数。子プロセスが起動中に終わったら（ポート競合の典型）、
+#: 別のポートを取り直してここまで再試行する。
+START_ATTEMPTS = 3
 
 
 # ---------------------------------------------------------------------------
@@ -234,12 +244,35 @@ class RunnerServer:
         return True
 
     def ensure_started(self) -> bool:
-        """サーバーを起こす。既に起きていれば何もしない。成否を返す。"""
+        """サーバーを起こす。既に起きていれば何もしない。成否を返す。
+
+        子プロセスが起動中に終わったら、ポート競合（取ったポートを実際に
+        bind する前に他に取られた）とみて、別のポートを取り直して
+        `START_ATTEMPTS` 回まで再試行する。起動が時間切れのとき（プロセスは
+        生きている）は二重に起こさないよう再試行しない。
+        """
         if self._proc is not None and self._proc.poll() is None:
             return True
         if self.healthy():
             # 別の機会に起こした自前のサーバーが生きている。
             return True
+        for attempt in range(START_ATTEMPTS):
+            if attempt:
+                self.port = _free_port()
+                if self.healthy():
+                    # 取り直したポートに自前のサーバーが既に生きている。
+                    return True
+            if self._start_once():
+                return True
+            if self._proc is None or self._proc.poll() is None:
+                # 起動そのものが失敗したか、生きているのに応答が無い。
+                # 別ポートで起こし直しても解決しないので諦める。
+                return False
+            # 子プロセスが起動中に終わった。次の周で別ポートを試す。
+        return False
+
+    def _start_once(self) -> bool:
+        """今のポートで 1 回だけ起動を試み、健康確認まで待つ。"""
         command = [
             str(self.binary),
             "-m",
@@ -374,18 +407,25 @@ class LocalRunner:
             return None
         return _shared_server(binary, model_file)
 
-    def _ask(self, server: RunnerServer, payload: dict) -> str | None:
+    def _ask(
+        self, server: RunnerServer, payload: dict, timeout: float | None = None
+    ) -> str | None:
         """サーバーに 1 回頼んで、思考を取り除いた本文を返す。
 
         応答が取れない・形がおかしいときは None。本文が空（思考だけで
         終わった）のときは空文字列を返し、失敗と区別する。
+
+        `timeout` は 1 回の要求で待つ上限（秒）。渡さなければ
+        `_complete_timeout()` の既定。締め切りのある経路（朝配信）は
+        必ず渡す——既定の 600 秒のままでは、空応答や時間切れが
+        1 回起きるだけで配信枠が吹き飛ぶ。
         """
         try:
             body = self._request(
                 "POST",
                 f"{server.base_url}/v1/chat/completions",
                 json.dumps(payload).encode("utf-8"),
-                _complete_timeout(),
+                timeout if timeout is not None else _complete_timeout(),
             )
             data = json.loads(body)
         except Exception:
@@ -407,6 +447,7 @@ class LocalRunner:
         *,
         max_tokens: int = MAX_TOKENS,
         thinking: str = "default",
+        timeout: float | None = None,
     ) -> str | None:
         """1 回だけ文章を頼む。取れなければ None。
 
@@ -433,11 +474,11 @@ class LocalRunner:
         }
         if thinking == "disabled":
             payload["chat_template_kwargs"] = {"enable_thinking": False}
-        text = self._ask(server, payload)
+        text = self._ask(server, payload, timeout)
         if text == "" and thinking != "disabled":
             log.info("本文が空だったため、思考を切って頼み直す")
             payload["chat_template_kwargs"] = {"enable_thinking": False}
-            retry = self._ask(server, payload)
+            retry = self._ask(server, payload, timeout)
             if retry:
                 text = retry
         return text or None

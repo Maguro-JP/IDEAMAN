@@ -124,6 +124,7 @@ class LocalLLM:
         *,
         max_tokens: int = MAX_TOKENS,
         thinking: str = "default",
+        timeout: float | None = None,
     ) -> str | None:
         """1 回だけ文章を頼む。取れなければ None（呼び出し側は素の文を使う）。
 
@@ -133,6 +134,9 @@ class LocalLLM:
         思考が要らない呼び出しでも、思考型の模型は上限いっぱい考えて
         本文が空になりえた。既定（`default`）では何も足さない——従来の
         要求とバイト単位で同じにする。
+
+        `timeout` は 1 回の要求で待つ上限（秒）。渡さなければ
+        `CHAT_TIMEOUT` の既定。締め切りのある経路（朝配信）は必ず渡す。
         """
         model = self.model()
         if model is None:
@@ -153,7 +157,7 @@ class LocalLLM:
                 "POST",
                 f"{self.base_url}/api/chat",
                 json.dumps(payload).encode("utf-8"),
-                CHAT_TIMEOUT,
+                timeout if timeout is not None else CHAT_TIMEOUT,
             )
             data = json.loads(body)
         except Exception:

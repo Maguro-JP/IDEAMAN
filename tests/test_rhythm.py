@@ -433,3 +433,58 @@ def test_the_revival_boost_does_not_stay_on_forever():
     assert rhythm.draw_weight(1.0, until, chains_since=just_woke, now=soon) > 1.0
     later = just_woke + rhythm.REVIVAL_WINDOW_CHAINS + 1
     assert rhythm.draw_weight(1.0, until, chains_since=later, now=soon) == 1.0
+
+
+def test_migrated_terms_do_not_keep_the_revival_boost_throughout_dormancy():
+    """移行 DB の語（slept_at_chain=NULL）は、休眠中ずっと下駄が乗らない。
+
+    列ができる前に眠った語は、どの連鎖で眠ったか分からないので
+    抑え込まない（`test_terms_slept_before_the_column_existed_are_not_held_back`）。
+    だが「抑え込まない」と「復帰ブーストを乗せ続ける」は別で、
+    ブーストは連鎖で明けた直後の数本だけのもの。移行語は連鎖で
+    明けたわけではないので、時計が来るまでは素の重みで引けるだけに
+    とどめる。直す前は overshoot が負になり、休眠期間（最大7日）
+    のあいだずっと 1.4 倍になっていた。
+    """
+    slept = datetime(2026, 1, 1, tzinfo=UTC)
+    until = rhythm.dormancy_for(0, now=slept)
+
+    # 休眠期間の最初から最後まで、素の重み（引けるが、ブーストは無い）
+    for moment in (
+        slept + timedelta(minutes=1),
+        slept + timedelta(hours=3),
+        until - timedelta(minutes=1),
+    ):
+        assert rhythm.draw_weight(1.0, until, chains_since=None, now=moment) == 1.0
+
+    # 行き詰まりを重ねて休眠が伸びた移行語でも同じ（最大7日側）
+    long_until = rhythm.dormancy_for(5, now=slept)
+    assert long_until > slept + timedelta(days=1)
+    assert (
+        rhythm.draw_weight(1.0, long_until, stall_count=5, chains_since=None,
+                            now=slept + timedelta(days=1))
+        == 1.0
+    )
+
+
+def test_migrated_terms_still_get_the_boost_right_after_the_clock_wakes_them():
+    """移行語も、時計で明けた直後はブーストが乗り、窓を過ぎれば落ちる。"""
+    woke = NOW - timedelta(minutes=5)
+    assert rhythm.draw_weight(1.0, woke, chains_since=None, now=NOW) > 1.0
+
+    long_ago = NOW - rhythm.REVIVAL_WINDOW - timedelta(hours=1)
+    assert rhythm.draw_weight(1.0, long_ago, chains_since=None, now=NOW) == 1.0
+
+
+def test_migrated_terms_in_the_store_draw_at_plain_weight_while_dormant(store):
+    """保管庫経由でも、slept_at_chain=NULL の語は休眠中ブーストされない。"""
+    seed = combine(seed=1)
+    store.sleep_terms(seed.terms, now=NOW)
+    # 移行した DB の姿にする: 眠った連鎖が分からない
+    store.conn.execute("UPDATE weights SET slept_at_chain = NULL")
+    store.conn.commit()
+
+    weights = store.draw_weights(now=NOW + timedelta(hours=1))
+    for _, term in seed.terms:
+        # 抑え込まれてはいない（0 ではない）が、ブーストも乗っていない
+        assert weights[term] == 1.0
