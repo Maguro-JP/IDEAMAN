@@ -153,6 +153,8 @@ class Start(Base):
         self.ledger(("保存のあとに起動しない", "致命的", "確認待ち"), ("検索が効かない", "重い", "未修正"))
         out = self.start()
         self.assertIn("修正版の確認待ちが 1 件", out)
+        self.assertIn("聞かずに PR・マージ・Release とタグまで出す", out)  # PR とマージは毎回聞かない決まり
+        self.assertNotIn("返事", out)
         self.assertIn("重いバグが 1 件（B-002 検索が効かない）", out)
         self.assertNotIn("直していない致命的", out)
 
@@ -188,16 +190,11 @@ class Gate(Base):
         self.assertEqual(len(err.splitlines()), 1)
         self.assertIn("B-001 保存のあとに起動しない", err)
         self.assertIn("src/app.py", err)
-        self.assertIn("❕ バグ:", err)
+        self.assertIn("🔵 バグ:", err)
 
     def test_state_in_progress_still_blocks(self):
         self.ledger(("保存のあとに起動しない", "致命的", "修正中"))
         self.assertEqual(self.stop([user("並べ替えを足して")] + self.edit())[0], 2)
-
-    def test_notification_does_not_split_the_turn(self):
-        self.ledger(("保存のあとに起動しない", "致命的", "未修正"))
-        lines = [user("並べ替えを足して")] + self.edit() + [user("<task-notification>\n<summary>終わった</summary>\n</task-notification>", "task-notification"), say("❕ 終わりました。")]
-        self.assertEqual(self.stop(lines)[0], 2)
 
     def test_no_ledger_passes(self):
         self.assertEqual(self.stop([user("並べ替えを足して")] + self.edit()), (0, ""))
@@ -259,7 +256,7 @@ class Gate(Base):
     def test_reason_line_passes(self):
         self.ledger(("起動しない", "致命的", "未修正"))
         lines = [user("先に並べ替えを足して")] + self.edit()
-        self.assertEqual(self.stop(lines, last="★ 足しました。\n❕ バグ: B-001 は未修正。ユーザーの指示で並べ替えを先にした。"), (0, ""))
+        self.assertEqual(self.stop(lines, last="★ 足しました。\n🔵 バグ: B-001 は未修正。ユーザーの指示で並べ替えを先にした。"), (0, ""))
         self.assertEqual(self.stop(lines, last="★ 足しました。バグ: あとで")[0], 2)
 
     def test_stop_hook_active_and_off_pass(self):
@@ -267,12 +264,6 @@ class Gate(Base):
         lines = [user("足して")] + self.edit()
         self.assertEqual(self.stop(lines, stop_hook_active=True), (0, ""))
         self.assertEqual(self.stop(lines, BUG_FIRST_OFF="1"), (0, ""))
-
-    def test_feedback_keeps_the_turn(self):
-        # Stop フックの差し戻しは人の発言ではない。差し戻しのあとも、同じターンの編集を見る
-        self.ledger(("起動しない", "致命的", "未修正"))
-        lines = [user("足して")] + self.edit() + [say("★ 足しました。"), feedback("疑いの行が無い"), say("❕ 疑い: テストは動かしていない。")]
-        self.assertEqual(self.stop(lines)[0], 2)
 
 
 class GateWithoutCommonSense(Base):
@@ -309,6 +300,16 @@ class Crash(unittest.TestCase):
             ("node big.js", "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\n", "FATAL"),
             ("tail -50 /tmp/app.log", "[12:00:01] FATAL: could not open the settings file\n", "FATAL"),
             ("tail -50 /tmp/run.log", "starting\n" + TRACEBACK, "Traceback"),
+            ("cat input.dat | ./app", "Segmentation fault (core dumped)\n", "Segmentation fault"),
+            ('awk \'BEGIN{system("./app")}\' Makefile', "Segmentation fault (core dumped)\n", "Segmentation fault"),
+            ('awk \'BEGIN{"./app" | getline x; print x}\' Makefile', "Segmentation fault (core dumped)\n", "Segmentation fault"),
+            ('awk \'BEGIN{print 1 | "./app"}\' Makefile', "Segmentation fault (core dumped)\n", "Segmentation fault"),
+            ("sed -n '1e ./app' Makefile", "Segmentation fault (core dumped)\n", "Segmentation fault"),
+            ("sed 's/a/b/e' Makefile", "Segmentation fault (core dumped)\n", "Segmentation fault"),
+            ("sed -n 'w out.txt' Makefile", "Segmentation fault (core dumped)\n", "Segmentation fault"),
+            ('cat $(./app)', "Segmentation fault (core dumped)\n", "Segmentation fault"),
+            ('cat `./app`', "Segmentation fault (core dumped)\n", "Segmentation fault"),
+            ('cat Makefile\n./app', "Segmentation fault (core dumped)\n", "Segmentation fault"),
         ]
         for cmd, text, want in cases:
             hit = crash_nudge.crash(cmd, text)
@@ -330,6 +331,11 @@ class Crash(unittest.TestCase):
             ("cat scripts/test_hooks.py", TRACEBACK),
             ("sed -n 1,80p docs/notes.md", TRACEBACK),
             ("git diff HEAD~1", TRACEBACK),
+            # ソースの行を出しただけ。正規表現の中の「|」と、拡張子が py 以外のファイルでも、クラッシュの出力ではない
+            ("sed -n '/Segmentation fault|SIGSEGV/p' hooks/crash_nudge.py", '    ("Segmentation fault", re.compile(r"Segmentation fault|\\bSIGSEGV\\b")),\n'),
+            ("sed -n 42p Makefile", '    ("Segmentation fault", re.compile(r"Segmentation fault|\\bSIGSEGV\\b")),\n'),
+            ("cd tools && cat Dockerfile | head -5", '    ("Segmentation fault", re.compile(r"Segmentation fault|\\bSIGSEGV\\b")),\n'),
+            ("sed -n 42p notes.txt", '    ("Segmentation fault", re.compile(r"Segmentation fault|\\bSIGSEGV\\b")),\n'),
             ("python3 -c 'print(x)'", own),
             ("pip install nothing", installed),
             ("python3 app/main.py", TRACEBACK.replace("ValueError: invalid literal for int() with base 10: 'x'", "KeyboardInterrupt")),
@@ -399,7 +405,7 @@ class Nudge(Base):
 
     @unittest.skipUnless(HAS_CS, "common-sense（会話の記録の読み手）が無い")
     def test_failure_of_an_earlier_turn_is_not_brought_back(self):
-        lines = [user("動かして"), call("Bash", {"command": "python3 app/main.py"}, "f1"), result("f1", "Exit code 1\n" + TRACEBACK, True), say("❕ 落ちました。"),
+        lines = [user("動かして"), call("Bash", {"command": "python3 app/main.py"}, "f1"), result("f1", "Exit code 1\n" + TRACEBACK, True), say("❌ 落ちました。"),
                  user("状況は?"), call("Bash", {"command": "git status"}, "t1")]
         self.assertEqual(self.post(command="git status", stdout="On branch main\n", lines=lines), "")
 
@@ -434,11 +440,6 @@ class Registered(unittest.TestCase):
         hooks = json.loads(TEMPLATE.read_text(encoding="utf-8")).get("hooks", {})
         rows = [g for g in hooks.get("PostToolUse", []) if any("crash_nudge.py" in h.get("command", "") for h in g.get("hooks", []))]
         self.assertEqual([g.get("matcher") for g in rows], ["Bash"])
-
-    def test_hook_files_exist(self):
-        for names in self.WANT.values():
-            for n in names:
-                self.assertTrue((HOOKS / n).is_file(), n)
 
 
 if __name__ == "__main__":

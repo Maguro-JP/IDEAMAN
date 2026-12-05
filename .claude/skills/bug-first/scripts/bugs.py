@@ -18,6 +18,7 @@
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -111,7 +112,7 @@ def open_fatal(bugs: list) -> list:
 
 
 def blocking_fatal(bugs: list) -> list:
-    """ほかの開発より先に直す致命的。確認待ち（修正は済み、❔ の返事を待っている）は、待つ間にほかへ進めるので入れない。"""
+    """ほかの開発より先に直す致命的。確認待ち（修正は済み、取り込み・Actions・マージを待っている）は、待つ間にほかへ進めるので入れない。"""
     return [b for b in open_fatal(bugs) if not b["状態"].startswith("確認待ち")]
 
 
@@ -260,5 +261,17 @@ def main() -> int:
     return 0
 
 
+def run() -> int:
+    """入口。出力を読む側（| head など）が先に閉じても、Traceback を出さずに終える。"""
+    try:
+        code = main()
+        sys.stdout.flush()
+        return code
+    except BrokenPipeError:
+        # 残りの出力は捨てる。終わるときの flush が、同じ例外をもう一度出さないようにする
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 1  # 出し切れていないので、成功（0）とは言わない
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())
