@@ -19,7 +19,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import harvest, port, service
+from . import harvest, observe, port, service
 from .doctor import questionable_materials
 from .engine.lexicon import all_domains, default_lexicon
 from .store import Store
@@ -113,6 +113,24 @@ class MaterialsRequest(BaseModel):
     """材料だけを載せた要求。いまは取り外しにだけ使う。"""
 
     materials: list[str] = Field(default_factory=list)
+
+
+class WatchRequest(BaseModel):
+    """見に行く先（`observe` が定期的に読みに行く場所）。
+
+    `kind` は `dir`（ディレクトリ）/ `rss`（RSS・Atom の URL）/
+    `arxiv`（arXiv の検索語）。検証の決まりは CLI の `ideaman watch`
+    と同じにする。
+    """
+
+    kind: str = Field(..., description="dir / rss / arxiv")
+    location: str = Field(..., min_length=1, max_length=1000)
+
+
+class WatchDropRequest(BaseModel):
+    """見に行く先を1つ忘れる要求。"""
+
+    location: str = Field(..., min_length=1, max_length=1000)
 
 
 @asynccontextmanager
@@ -215,6 +233,7 @@ def _theme_dict(store: Store, theme) -> dict:
         **theme.to_dict(),
         "materials": materials,
         "questionable": questionable_materials(materials),
+        "watches": store.watches(theme.id),
     }
 
 
@@ -364,6 +383,97 @@ def set_theme_active(
     theme = store.theme(theme_id)
     assert theme is not None
     return _theme_dict(store, theme)
+
+
+@app.post("/api/themes/{theme_id}/watches")
+def add_watch(
+    theme_id: int,
+    body: WatchRequest,
+    store: Store = Depends(get_store),
+) -> dict:
+    """テーマに「見に行く先」を覚えさせる。
+
+    登録した先は、常駐ワーカー（Web と同居させている場合はこのプロセス
+    のワーカー）が間をあけて読みに行き、材料に触れた話と新しい語を
+    持ち帰る。検証は CLI の `ideaman watch` と同じ:
+
+    - `rss` は `https://` で始まる場所だけ。
+    - `dir` は、Web から読ませてよい範囲（`IDEAMAN_SCAN_ROOT`）の中だけ
+      （テーマ登録の `scan` と同じ守り。公開の場所から任意のパスを
+      読ませない）。
+    - `arxiv` は検索語をそのまま覚える。
+    """
+    if store.theme(theme_id) is None:
+        raise HTTPException(status_code=404, detail=f"テーマ {theme_id} は存在しません")
+    kind = body.kind.strip().lower()
+    location = body.location.strip()
+    if kind not in ("dir", "rss", "arxiv"):
+        raise HTTPException(status_code=422, detail="kind は dir / rss / arxiv のどれかにします")
+    if kind == "rss" and not location.startswith("https://"):
+        raise HTTPException(
+            status_code=422, detail=f"フィードは https:// で始まる場所にします: {location}"
+        )
+    if kind == "dir":
+        location = str(_resolve_scan(location))
+    store.add_watch(theme_id, kind, location)
+    theme = store.theme(theme_id)
+    assert theme is not None
+    return _theme_dict(store, theme)
+
+
+@app.post("/api/themes/{theme_id}/watches/drop")
+def drop_watch(
+    theme_id: int,
+    body: WatchDropRequest,
+    store: Store = Depends(get_store),
+) -> dict:
+    """テーマの「見に行く先」を1つ忘れる。"""
+    if store.theme(theme_id) is None:
+        raise HTTPException(status_code=404, detail=f"テーマ {theme_id} は存在しません")
+    store.drop_watch(theme_id, body.location)
+    theme = store.theme(theme_id)
+    assert theme is not None
+    return _theme_dict(store, theme)
+
+
+@app.post("/api/observe")
+def observe_now(store: Store = Depends(get_store)) -> dict:
+    """登録済みの「見に行く先」を、今すぐ全部読む。
+
+    ワーカーが間をあけて読むのと同じ読み方（`observe.observe`）を、
+    待ち時間なしで回す。読みに行くのは登録済みの先だけ。
+    """
+    report = observe.observe(store, force=True)
+    return {
+        "read": report.read,
+        "learned": [
+            {"theme": theme, "term": term} for theme, term in report.learned
+        ],
+        "found": [
+            {"material": material, "title": title}
+            for material, title in report.found
+        ],
+        "errors": report.errors,
+        "lines": report.lines(),
+    }
+
+
+@app.get("/api/status")
+def status() -> dict:
+    """どの AI で考えているか（ローカル LLM が第一）。
+
+    CLI の `ideaman llm` が読む `llm.status()` を、画面に出せる形に
+    整えたもの。モデルの置き場所のような運用の細部は出さない。
+    """
+    from . import llm
+
+    info = llm.status()
+    return {
+        "provider": info["provider"],
+        "backends": info["backends"],
+        "local_detail": info["local"]["detail"],
+        "runner_detail": (info.get("runner") or {}).get("detail"),
+    }
 
 
 @app.get("/api/domains")
