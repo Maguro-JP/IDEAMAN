@@ -385,3 +385,36 @@ test('auto: 落ちた理由を捨てずに、組み込み先に渡す', async ()
   ideas.tick = original;
   assert.ok(errors.length >= 1 && String(errors[0]).includes('見回りが落ちた'));
 });
+
+test('think() でも48時間を超えた外の話を使わない', async () => {
+  const hour = 3_600_000;
+  let now = 50 * hour;
+  const prompts: string[] = [];
+  const ideas = new Ideas({ now: () => new Date(now), complete: async (_system, prompt) => {
+    prompts.push(prompt);
+    return null;
+  } });
+  ideas.setTheme('予約', ['通知']);
+  const stale = '通知の古い調査で分かった配信先の選び方';
+  const boundary = '通知の新しい調査で分かった配信回数の決め方';
+  assert.equal(ideas.addFindings([{ title: stale }]), 1);
+  now += 1;
+  assert.equal(ideas.addFindings([{ title: boundary }]), 1);
+  now += 48 * hour;
+  await ideas.think({ drafts: 5 });
+  assert.ok(prompts.some((p) => p.includes(boundary)));
+  assert.ok(prompts.every((p) => !p.includes(stale)));
+});
+
+test('think() の繰り返しでも評価できる案は最新200件', async () => {
+  const storage = new Mem();
+  const ideas = new Ideas({ storage, complete: async () => null });
+  ideas.setTheme('予約', ['通知']);
+  for (let i = 0; i < 201; i++) await ideas.think({ drafts: 1 });
+  const [raw] = storage.items.values();
+  const ids = Object.keys(JSON.parse(raw as string).ideas);
+  assert.equal(ids.length, 200);
+  assert.equal(ids[0], 'i2');
+  assert.equal(ids.at(-1), 'i201');
+  await assert.rejects(ideas.rate('i1', 1), RangeError);
+});

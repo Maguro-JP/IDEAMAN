@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "dot/think-freshness-and-retention": false
+    }
+  },
   "env": {
     "IDEAMAN_DB": "/tmp/ideaman.db",
     "IDEAMAN_STOCK": "3"
