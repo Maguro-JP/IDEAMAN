@@ -10,10 +10,12 @@
 <style>
   :root {
     --bg: #14161a;
+    --panel: #1b1e24;
     --fg: #e8e4dc;
-    --dim: #7b8290;
-    --line: #262a31;
+    --dim: #9aa1ad;
+    --line: #2a2e36;
     --accent: #c2a06a;
+    --warn: #c26a6a;
   }
   * { box-sizing: border-box; }
   body {
@@ -21,141 +23,175 @@
     min-height: 100vh;
     background: var(--bg);
     color: var(--fg);
-    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP",
+                 system-ui, sans-serif;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 3rem 1.25rem 4rem;
+    padding: 2rem 1rem 4rem;
+    line-height: 1.7;
   }
-  header { text-align: center; margin-bottom: 2.5rem; }
-  h1 { font-size: 1rem; letter-spacing: 0.6em; font-weight: 400; margin: 0 0 .5rem; color: var(--dim); }
-  #stock { font-size: .8rem; color: var(--dim); min-height: 1.2em; }
+  header, main, section { width: 100%; max-width: 40rem; }
 
-  main { width: 100%; max-width: 34rem; text-align: center; }
-
-  #idea {
-    min-height: 7rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.35rem;
-    line-height: 2;
-    opacity: 0;
-    transition: opacity .9s ease;
+  header { margin-bottom: 1.5rem; }
+  header .row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: 1rem; flex-wrap: wrap;
   }
-  #idea.visible { opacity: 1; }
-  #reference { display: block; margin: -.6rem 0 1.2rem; font-size: .8rem; color: var(--dim); }
-  #reference[hidden] { display: none; }
-  #idea.thinking { opacity: .35; font-size: 1rem; letter-spacing: .4em; color: var(--dim); }
+  h1 { font-size: 1.05rem; letter-spacing: .45em; font-weight: 600; margin: 0; }
+  #stock { font-size: .8rem; color: var(--dim); }
+  #ai-status { font-size: .8rem; color: var(--dim); margin-top: .4rem; }
+  #ai-status .provider { color: var(--accent); }
 
-  #summon {
-    margin-top: 2rem;
-    background: none;
+  .card {
+    background: var(--panel);
     border: 1px solid var(--line);
-    color: var(--fg);
-    font-family: inherit;
-    font-size: .95rem;
-    letter-spacing: .3em;
-    padding: 1rem 2.5rem;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: border-color .3s, color .3s;
+    border-radius: 12px;
+    padding: 1.4rem 1.4rem 1.6rem;
   }
-  #summon:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-  #summon:disabled { opacity: .4; cursor: default; }
 
-  #rate { margin-top: 1.75rem; display: none; }
-  #rate.visible { display: block; }
-  .vote {
-    background: none; border: 1px solid var(--line); color: var(--dim);
-    font-size: 1.1rem; padding: .4rem .9rem; margin: 0 .3rem;
-    border-radius: 6px; cursor: pointer; transition: border-color .2s, color .2s;
+  #idea { font-size: 1.3rem; line-height: 1.9; min-height: 3.5rem; }
+  #idea.thinking { color: var(--dim); font-size: 1rem; }
+  #idea .placeholder { color: var(--dim); font-size: 1rem; }
+  .block { margin-top: 1.1rem; }
+  .block .label {
+    font-size: .72rem; letter-spacing: .25em; color: var(--dim);
+    margin-bottom: .25rem;
   }
-  .vote:hover { border-color: var(--accent); color: var(--accent); }
+  .block .body { font-size: .95rem; line-height: 1.85; }
+  #reference { font-size: .85rem; color: var(--accent); }
+  details#thought { margin-top: 1.1rem; }
+  details#thought summary {
+    font-size: .78rem; color: var(--dim); cursor: pointer; letter-spacing: .15em;
+  }
+  details#thought li { font-size: .85rem; margin-bottom: .5rem; }
+  details#thought .rejected { color: var(--dim); font-size: .78rem; }
+
+  .actions { display: flex; gap: .7rem; flex-wrap: wrap; margin-top: 1.5rem; }
+  button {
+    background: none; border: 1px solid var(--line); color: var(--fg);
+    font-family: inherit; font-size: .9rem; padding: .65rem 1.5rem;
+    border-radius: 999px; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { border-color: var(--accent); color: var(--accent); }
+  button.primary:hover:not(:disabled) { background: rgba(194,160,106,.08); }
+  select, input[type="text"] {
+    background: transparent; border: 1px solid var(--line); color: var(--fg);
+    font-family: inherit; font-size: .85rem; padding: .5rem .6rem;
+    border-radius: 8px; outline: none;
+  }
+  select:focus, input[type="text"]:focus { border-color: var(--accent); }
+  select option { background: var(--panel); }
+
+  #rate { margin-top: 1.4rem; display: none; }
+  #rate.visible { display: block; }
+  .vote { font-size: 1.05rem; padding: .35rem .85rem; border-radius: 8px; color: var(--dim); }
   .vote.chosen { border-color: var(--accent); color: var(--accent); }
   #note {
-    display: block; width: 100%; margin: .9rem auto 0;
-    background: transparent; border: none; border-bottom: 1px solid var(--line);
-    color: var(--fg); font-family: inherit; font-size: .85rem;
-    padding: .4rem .2rem; text-align: center; outline: none;
+    display: block; width: 100%; margin-top: .8rem;
+    border: none; border-bottom: 1px solid var(--line); border-radius: 0;
+    padding: .35rem .1rem;
   }
   #note:focus { border-bottom-color: var(--accent); }
-  #note::placeholder { color: var(--line); }
 
-  section#archive { width: 100%; max-width: 34rem; margin-top: 4rem; }
-  #archive h2 {
-    font-size: .75rem; font-weight: 400; letter-spacing: .4em; color: var(--dim);
-    border-bottom: 1px solid var(--line); padding-bottom: .6rem; margin: 0 0 .5rem;
-    cursor: pointer;
+  section { margin-top: 2.2rem; }
+  section > h2 {
+    font-size: .8rem; font-weight: 600; letter-spacing: .3em; color: var(--dim);
+    border-bottom: 1px solid var(--line); padding-bottom: .55rem;
+    margin: 0 0 .8rem; cursor: pointer;
   }
-  #archive ol { list-style: none; margin: 0; padding: 0; }
-  #archive li {
-    padding: .9rem .2rem; border-bottom: 1px solid var(--line);
-    font-size: .9rem; line-height: 1.9; display: flex; gap: .8rem;
-  }
-  .score { color: var(--dim); font-size: .75rem; flex-shrink: 0; padding-top: .35rem; }
-  .score.up { color: var(--accent); }
-  #archive.collapsed ol { display: none; }
-  #empty { color: var(--line); font-size: .85rem; padding: 1rem .2rem; }
+  section.collapsed .body { display: none; }
+  .why { color: var(--dim); font-size: .83rem; line-height: 1.85; margin: .4rem 0 1rem; }
 
-  /* テーマ。ここが有益さの入口なので、書庫より手前に置く。 */
-  section#themes { width: 100%; max-width: 34rem; margin-top: 3rem; }
-  #themes h2 {
-    font-size: .75rem; font-weight: 400; letter-spacing: .4em; color: var(--dim);
-    border-bottom: 1px solid var(--line); padding-bottom: .6rem; margin: 0 0 .5rem;
-    cursor: pointer;
+  ul.plain { list-style: none; margin: 0; padding: 0; }
+  #theme-list > li, #archive-list > li {
+    padding: .85rem .1rem; border-bottom: 1px solid var(--line);
   }
-  #themes.collapsed .body { display: none; }
-  #theme-why { color: var(--dim); font-size: .8rem; line-height: 1.9; margin: .8rem 0; }
-  #theme-list { list-style: none; margin: 0 0 1rem; padding: 0; }
-  #theme-list li {
-    padding: .7rem .2rem; border-bottom: 1px solid var(--line);
-    font-size: .85rem; line-height: 1.8;
+  #theme-list > li.off { opacity: .45; }
+  .theme-name {
+    display: flex; justify-content: space-between; gap: .8rem;
+    align-items: baseline; font-size: .95rem;
   }
-  #theme-list li.off { opacity: .4; }
-  .theme-name { display: flex; justify-content: space-between; gap: .8rem; align-items: baseline; }
-  .theme-mats { color: var(--dim); font-size: .78rem; }
+  .small-btn { font-size: .72rem; padding: .18rem .6rem; flex-shrink: 0; }
+  .mats { margin-top: .35rem; }
   .mat {
-    background: none; border: 1px solid var(--line); color: var(--dim);
-    font-family: inherit; font-size: .75rem; padding: .15rem .5rem;
-    margin: .15rem .2rem .15rem 0; border-radius: 4px; cursor: pointer;
+    font-size: .75rem; padding: .12rem .5rem; margin: .15rem .2rem .15rem 0;
+    border-radius: 4px; color: var(--dim);
   }
-  .mat:hover { border-color: var(--accent); color: var(--accent); }
-  .mat.weak { opacity: .45; border-style: dashed; }
+  .mat.weak { opacity: .5; border-style: dashed; }
   .mat:hover::after { content: " ×"; }
-  .theme-toggle {
-    background: none; border: 1px solid var(--line); color: var(--dim);
-    font-family: inherit; font-size: .7rem; padding: .2rem .6rem;
-    border-radius: 6px; cursor: pointer; flex-shrink: 0;
+  .mats .none, .watches .none { color: var(--dim); font-size: .8rem; }
+
+  .watches { margin-top: .6rem; }
+  .watches .wlabel { font-size: .72rem; letter-spacing: .2em; color: var(--dim); }
+  .watch {
+    display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap;
+    font-size: .82rem; padding: .3rem 0;
   }
-  .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
-  #theme-form input {
-    display: block; width: 100%; margin-bottom: .7rem;
-    background: transparent; border: none; border-bottom: 1px solid var(--line);
-    color: var(--fg); font-family: inherit; font-size: .85rem;
-    padding: .4rem .2rem; outline: none;
+  .watch .kind {
+    border: 1px solid var(--line); border-radius: 4px; padding: 0 .45rem;
+    font-size: .72rem; color: var(--accent); flex-shrink: 0;
   }
-  #theme-form input:focus { border-bottom-color: var(--accent); }
-  #theme-form input::placeholder { color: var(--line); }
-  #theme-form button {
-    background: none; border: 1px solid var(--line); color: var(--fg);
-    font-family: inherit; font-size: .8rem; letter-spacing: .2em;
-    padding: .5rem 1.4rem; border-radius: 999px; cursor: pointer;
-  }
-  #theme-form button:hover { border-color: var(--accent); color: var(--accent); }
+  .watch .loc { word-break: break-all; flex: 1 1 10rem; }
+  .watch .when { color: var(--dim); font-size: .75rem; }
+  .watch .err { color: var(--warn); font-size: .75rem; width: 100%; }
+  .watch-form, #theme-form { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .7rem; }
+  .watch-form input { flex: 1 1 12rem; }
+  #theme-form { flex-direction: column; }
+  #theme-form .row { display: flex; gap: .5rem; flex-wrap: wrap; }
+  #theme-form .row input { flex: 1 1 12rem; }
+
+  #observe-lines { font-size: .85rem; margin-top: .8rem; }
+  #observe-lines li { padding: .25rem 0; }
+  #observe-lines .err { color: var(--warn); }
+
+  #archive-list li { display: flex; gap: .8rem; font-size: .92rem; line-height: 1.85; }
+  .score { color: var(--dim); font-size: .75rem; flex-shrink: 0; padding-top: .3rem; }
+  .score.up { color: var(--accent); }
+  #archive-list .ref { display: block; font-size: .78rem; }
+  #archive-list .ref a { color: var(--accent); }
+  #empty { color: var(--dim); font-size: .85rem; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>IDEAMAN</h1>
-  <div id="stock"></div>
+  <div class="row">
+    <h1>IDEAMAN</h1>
+    <div id="stock"></div>
+  </div>
+  <div id="ai-status">AI の状態を確認しています…</div>
 </header>
 
-<main>
-  <div id="idea"></div>
-  <a id="reference" target="_blank" rel="noopener noreferrer" hidden>出典を見る</a>
-  <button id="summon">受け取る</button>
+<main class="card">
+  <div id="idea"><span class="placeholder">「考える」を押すと、いま取り組んでいることの材料から、その場で考えます。</span></div>
+
+  <div class="block" id="why-block" hidden>
+    <div class="label">根拠</div>
+    <div class="body" id="why"></div>
+  </div>
+  <div class="block" id="step-block" hidden>
+    <div class="label">最初の一手</div>
+    <div class="body" id="first-step"></div>
+  </div>
+  <div class="block" id="ref-block" hidden>
+    <a id="reference" target="_blank" rel="noopener noreferrer">出典を見る</a>
+  </div>
+  <details id="thought" hidden>
+    <summary>考えた跡</summary>
+    <ul class="plain" id="thought-list"></ul>
+  </details>
+
+  <div class="actions">
+    <button id="think" class="primary">考える</button>
+    <button id="receive">在庫から受け取る</button>
+    <select id="domain" title="分野を指定して受け取る">
+      <option value="">分野は指定しない</option>
+    </select>
+  </div>
+
   <div id="rate">
     <button class="vote" data-score="1" title="良い">&#128077;</button>
     <button class="vote" data-score="-1" title="そうでもない">&#128078;</button>
@@ -163,90 +199,191 @@
   </div>
 </main>
 
-<section id="themes" class="collapsed">
+<section id="themes">
   <h2 id="themes-toggle">いま取り組んでいること</h2>
   <div class="body">
-    <p id="theme-why">
-      材料（あなた自身の言葉）を入れるほど、出てくる案が手元の課題に近づきます。
-      何も登録していないと、汎用の語をぶつけただけの警句になります。
-      ディレクトリを指定すれば、そこで実際に使われている語を読み取って
-      材料にします。
+    <p class="why">
+      材料（あなた自身の言葉）が入るほど、出てくる案が手元の課題に近づきます。
+      テーマには「見に行く先」も登録できます。登録した先（フィードや
+      ディレクトリ）は、常駐している間に間をあけて読みに行って、
+      材料に触れた話と新しい語を持ち帰ります。
     </p>
-    <ul id="theme-list"></ul>
+    <ul class="plain" id="theme-list"></ul>
     <form id="theme-form">
-      <input id="theme-name" placeholder="テーマ（例: IDEAMANを伸ばす）" maxlength="100" required>
-      <input id="theme-materials" placeholder="材料をカンマ区切りで（例: 通知,語彙,連鎖）">
-      <input id="theme-scan" placeholder="読ませるディレクトリ（任意。材料を自動で集めます）">
-      <input id="theme-note" placeholder="補足（任意）" maxlength="500">
-      <button type="submit">登録する</button>
+      <div class="row">
+        <input id="theme-name" type="text" placeholder="テーマ（例: IDEAMANを伸ばす）" maxlength="100" required>
+        <input id="theme-materials" type="text" placeholder="材料をカンマ区切りで（例: 通知,語彙,連鎖）">
+      </div>
+      <div class="row">
+        <input id="theme-scan" type="text" placeholder="読ませるディレクトリ（任意。材料を自動で集めます）">
+        <input id="theme-note" type="text" placeholder="補足（任意）" maxlength="500">
+      </div>
+      <div><button type="submit">テーマを登録する</button></div>
     </form>
   </div>
 </section>
 
+<section id="observe-sec">
+  <h2 id="observe-toggle">見に行く</h2>
+  <div class="body">
+    <p class="why">
+      テーマに登録した「見に行く先」を読みに行きます。常駐している間は
+      1時間ほどの間をあけて自動で読みますが、ここから今すぐ読むことも
+      できます。読むのは登録済みの先だけです。
+    </p>
+    <button id="observe">今すぐ見に行く</button>
+    <ul class="plain" id="observe-lines"></ul>
+  </div>
+</section>
+
 <section id="archive" class="collapsed">
-  <h2 id="archive-toggle">これまでの考え</h2>
-  <ol id="archive-list"></ol>
+  <h2 id="archive-toggle">これまでのアイデア</h2>
+  <div class="body">
+    <ul class="plain" id="archive-list"></ul>
+  </div>
 </section>
 
 <script>
 const el = (id) => document.getElementById(id);
-const ideaEl = el("idea"), summonEl = el("summon"), rateEl = el("rate"),
-      noteEl = el("note"), stockEl = el("stock"), archiveEl = el("archive"),
-      themesEl = el("themes");
+const ideaEl = el("idea"), rateEl = el("rate"), noteEl = el("note"),
+      stockEl = el("stock");
 let current = null;
 
 async function api(path, options) {
   const res = await fetch(path, options);
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) {
+    let detail = "";
+    try { detail = (await res.json()).detail || ""; } catch { /* 本文は捨てる */ }
+    throw new Error(detail || `HTTP ${res.status}`);
+  }
   return res.json();
+}
+
+function showIdea(idea) {
+  current = idea;
+  ideaEl.className = "";
+  ideaEl.textContent = idea.text;
+
+  el("why-block").hidden = !idea.why;
+  if (idea.why) el("why").textContent = idea.why;
+  el("step-block").hidden = !idea.first_step;
+  if (idea.first_step) el("first-step").textContent = idea.first_step;
+
+  const ref = el("reference");
+  if (typeof idea.reference === "string" && idea.reference.startsWith("https://")) {
+    ref.href = idea.reference;
+    el("ref-block").hidden = false;
+  } else {
+    ref.removeAttribute("href");
+    el("ref-block").hidden = true;
+  }
+
+  const thought = el("thought"), list = el("thought-list");
+  list.innerHTML = "";
+  if (Array.isArray(idea.thought) && idea.thought.length) {
+    for (const d of idea.thought) {
+      const li = document.createElement("li");
+      li.textContent = d.idea || d.sketch || "";
+      if (d.rejected) {
+        const r = document.createElement("div");
+        r.className = "rejected";
+        r.textContent = `捨てた理由: ${d.rejected}`;
+        li.appendChild(r);
+      }
+      list.appendChild(li);
+    }
+    thought.hidden = false;
+  } else {
+    thought.hidden = true;
+  }
+
+  noteEl.value = "";
+  document.querySelectorAll(".vote").forEach(b => b.classList.remove("chosen"));
+  rateEl.classList.add("visible");
+}
+
+function setThinking(text) {
+  ideaEl.className = "thinking";
+  ideaEl.textContent = text;
+  el("why-block").hidden = true;
+  el("step-block").hidden = true;
+  el("ref-block").hidden = true;
+  el("thought").hidden = true;
+  rateEl.classList.remove("visible");
 }
 
 async function refreshStock() {
   try {
     const { count } = await api("/api/stock");
-    stockEl.textContent = count > 0 ? `${count} 個の考えが溜まっている` : "";
+    stockEl.textContent = count > 0 ? `考えの在庫 ${count} 件` : "考えの在庫は空です";
   } catch { stockEl.textContent = ""; }
 }
 
-// 押した瞬間に出すと自販機になる。少しの「間」が天啓の条件。
-const pause = () => new Promise(r => setTimeout(r, 300 + Math.random() * 500));
-
-async function summon() {
-  summonEl.disabled = true;
-  rateEl.classList.remove("visible");
-  ideaEl.className = "thinking visible";
-  ideaEl.textContent = "・・・";
-
+async function loadStatus() {
   try {
-    const [idea] = await Promise.all([api("/api/idea", { method: "POST" }), pause()]);
-    current = idea;
-    ideaEl.className = "";
-    // 一度透明にしてから戻すことで、次のアイデアが「現れる」ように見せる
-    requestAnimationFrame(() => {
-      ideaEl.textContent = idea.text;
-      ideaEl.classList.add("visible");
-    });
-    // 外の世界の仕組みを使った案には出典がある。https だけをリンクにする。
-    const ref = el("reference");
-    if (typeof idea.reference === "string" && idea.reference.startsWith("https://")) {
-      ref.href = idea.reference;
-      ref.hidden = false;
-    } else {
-      ref.removeAttribute("href");
-      ref.hidden = true;
+    const s = await api("/api/status");
+    const names = { auto: "自動（ローカル LLM を第一に）", local: "ローカル LLM", api: "API の LLM", anthropic: "Anthropic", off: "LLM なし（型で考える）" };
+    const label = names[s.provider] || s.provider;
+    const span = document.createElement("span");
+    span.textContent = "考える AI: ";
+    const b = document.createElement("span");
+    b.className = "provider";
+    b.textContent = label;
+    span.appendChild(b);
+    if (s.local_detail) span.append(`（${s.local_detail}）`);
+    el("ai-status").textContent = "";
+    el("ai-status").appendChild(span);
+  } catch { el("ai-status").textContent = ""; }
+}
+
+async function loadDomains() {
+  try {
+    const { domains } = await api("/api/domains");
+    const sel = el("domain");
+    for (const d of domains) {
+      const opt = document.createElement("option");
+      opt.value = d;
+      opt.textContent = d;
+      sel.appendChild(opt);
     }
-    noteEl.value = "";
-    document.querySelectorAll(".vote").forEach(b => b.classList.remove("chosen"));
-    rateEl.classList.add("visible");
-    summonEl.textContent = "もう一度";
+  } catch (e) { console.error(e); }
+}
+
+async function think() {
+  const btn = el("think");
+  btn.disabled = true;
+  el("receive").disabled = true;
+  setThinking("考えています。その場で材料を集めて考えるので、少し時間がかかります…");
+  try {
+    showIdea(await api("/api/think", { method: "POST" }));
     refreshStock();
     loadArchive();
   } catch (e) {
-    ideaEl.className = "visible";
-    ideaEl.textContent = "うまく考えられなかった。";
+    setThinking(`うまく考えられませんでした（${e.message}）`);
     console.error(e);
   } finally {
-    summonEl.disabled = false;
+    btn.disabled = false;
+    el("receive").disabled = false;
+  }
+}
+
+async function receive() {
+  const btn = el("receive");
+  btn.disabled = true;
+  el("think").disabled = true;
+  setThinking("在庫から取り出しています…");
+  try {
+    const domain = el("domain").value;
+    const path = domain ? `/api/idea?domain=${encodeURIComponent(domain)}` : "/api/idea";
+    showIdea(await api(path, { method: "POST" }));
+    refreshStock();
+    loadArchive();
+  } catch (e) {
+    setThinking(`受け取れませんでした（${e.message}）`);
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    el("think").disabled = false;
   }
 }
 
@@ -273,7 +410,10 @@ async function loadArchive() {
     const list = el("archive-list");
     list.innerHTML = "";
     if (!ideas.length) {
-      list.innerHTML = '<li id="empty">まだ何もない。</li>';
+      const li = document.createElement("li");
+      li.id = "empty";
+      li.textContent = "まだ何もありません。";
+      list.appendChild(li);
       return;
     }
     for (const idea of ideas) {
@@ -281,12 +421,64 @@ async function loadArchive() {
       const score = document.createElement("span");
       score.className = "score" + (idea.score > 0 ? " up" : "");
       score.textContent = idea.score > 0 ? `+${idea.score}` : (idea.score || "");
+      const wrap = document.createElement("span");
       const text = document.createElement("span");
       text.textContent = idea.text;
-      li.append(score, text);
+      wrap.appendChild(text);
+      if (typeof idea.reference === "string" && idea.reference.startsWith("https://")) {
+        const ref = document.createElement("span");
+        ref.className = "ref";
+        const a = document.createElement("a");
+        a.href = idea.reference;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = "出典を見る";
+        ref.appendChild(a);
+        wrap.appendChild(ref);
+      }
+      li.append(score, wrap);
       list.appendChild(li);
     }
   } catch (e) { console.error(e); }
+}
+
+const KIND_LABEL = { rss: "フィード", arxiv: "arXiv", dir: "ディレクトリ" };
+
+function watchForm(theme) {
+  const form = document.createElement("form");
+  form.className = "watch-form";
+  const kind = document.createElement("select");
+  for (const [value, label] of [["rss", "フィード (RSS/Atom)"], ["arxiv", "arXiv"], ["dir", "ディレクトリ"]]) {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    kind.appendChild(opt);
+  }
+  const loc = document.createElement("input");
+  loc.type = "text";
+  loc.placeholder = "URL（フィード）／検索語（arXiv）／場所（ディレクトリ）";
+  loc.maxLength = 1000;
+  loc.required = true;
+  const btn = document.createElement("button");
+  btn.type = "submit";
+  btn.className = "small-btn";
+  btn.textContent = "見に行く先を登録";
+  form.append(kind, loc, btn);
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      await api(`/api/themes/${theme.id}/watches`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: kind.value, location: loc.value.trim() }),
+      });
+      loadThemes();
+    } catch (e) {
+      alert(`登録できませんでした: ${e.message}`);
+      console.error(e);
+    }
+  });
+  return form;
 }
 
 async function loadThemes() {
@@ -303,7 +495,7 @@ async function loadThemes() {
       const name = document.createElement("span");
       name.textContent = theme.name;
       const toggle = document.createElement("button");
-      toggle.className = "theme-toggle";
+      toggle.className = "small-btn";
       toggle.textContent = theme.active ? "休ませる" : "再開する";
       toggle.addEventListener("click", async () => {
         await api(`/api/themes/${theme.id}/active?active=${!theme.active}`,
@@ -311,11 +503,15 @@ async function loadThemes() {
         loadThemes();
       });
       head.append(name, toggle);
+      li.appendChild(head);
 
       const mats = document.createElement("div");
-      mats.className = "theme-mats";
+      mats.className = "mats";
       if (!theme.materials.length) {
-        mats.textContent = "材料がまだありません";
+        const none = document.createElement("span");
+        none.className = "none";
+        none.textContent = "材料がまだありません";
+        mats.appendChild(none);
       } else {
         // 一語ずつ外せるようにする。--scan は25語まとめて入れるので、
         // 外す手段が無いと、いらない語を含む案が出続ける。
@@ -323,7 +519,6 @@ async function loadThemes() {
         for (const term of theme.materials) {
           const chip = document.createElement("button");
           // どのプロジェクトにも出てくる語は薄くして、外せると分かるようにする。
-          // CLI と doctor は警告するのに、Web だけ黙っていた。
           chip.className = questionable.has(term) ? "mat weak" : "mat";
           chip.textContent = term;
           chip.title = questionable.has(term)
@@ -340,8 +535,55 @@ async function loadThemes() {
           mats.appendChild(chip);
         }
       }
+      li.appendChild(mats);
 
-      li.append(head, mats);
+      const watches = document.createElement("div");
+      watches.className = "watches";
+      const wlabel = document.createElement("div");
+      wlabel.className = "wlabel";
+      wlabel.textContent = "見に行く先";
+      watches.appendChild(wlabel);
+      if (!(theme.watches || []).length) {
+        const none = document.createElement("div");
+        none.className = "none";
+        none.textContent = "まだ登録がありません";
+        watches.appendChild(none);
+      }
+      for (const w of theme.watches || []) {
+        const row = document.createElement("div");
+        row.className = "watch";
+        const kind = document.createElement("span");
+        kind.className = "kind";
+        kind.textContent = KIND_LABEL[w.kind] || w.kind;
+        const loc = document.createElement("span");
+        loc.className = "loc";
+        loc.textContent = w.location;
+        const when = document.createElement("span");
+        when.className = "when";
+        when.textContent = w.last_read_at ? `前回 ${w.last_read_at}` : "まだ読んでいない";
+        const drop = document.createElement("button");
+        drop.className = "small-btn";
+        drop.textContent = "忘れる";
+        drop.addEventListener("click", async () => {
+          await api(`/api/themes/${theme.id}/watches/drop`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ location: w.location }),
+          });
+          loadThemes();
+        });
+        row.append(kind, loc, when, drop);
+        if (w.last_error) {
+          const err = document.createElement("span");
+          err.className = "err";
+          err.textContent = `読めなかった: ${w.last_error}`;
+          row.appendChild(err);
+        }
+        watches.appendChild(row);
+      }
+      watches.appendChild(watchForm(theme));
+      li.appendChild(watches);
+
       list.appendChild(li);
     }
   } catch (e) { console.error(e); }
@@ -369,18 +611,50 @@ el("theme-form").addEventListener("submit", async (ev) => {
     el("theme-scan").value = "";
     el("theme-note").value = "";
     loadThemes();
-  } catch (e) { console.error(e); }
+  } catch (e) {
+    alert(`登録できませんでした: ${e.message}`);
+    console.error(e);
+  }
 });
 
-summonEl.addEventListener("click", summon);
+el("observe").addEventListener("click", async () => {
+  const btn = el("observe");
+  btn.disabled = true;
+  btn.textContent = "読みに行っています…";
+  try {
+    const report = await api("/api/observe", { method: "POST" });
+    const list = el("observe-lines");
+    list.innerHTML = "";
+    for (const line of report.lines) {
+      const li = document.createElement("li");
+      if (line.startsWith("読めなかった")) li.className = "err";
+      li.textContent = line;
+      list.appendChild(li);
+    }
+    loadThemes();
+  } catch (e) {
+    alert(`見に行けませんでした: ${e.message}`);
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "今すぐ見に行く";
+  }
+});
+
+el("think").addEventListener("click", think);
+el("receive").addEventListener("click", receive);
 document.querySelectorAll(".vote").forEach(b =>
   b.addEventListener("click", () => vote(b)));
 el("archive-toggle").addEventListener("click", () =>
-  archiveEl.classList.toggle("collapsed"));
+  el("archive").classList.toggle("collapsed"));
 el("themes-toggle").addEventListener("click", () =>
-  themesEl.classList.toggle("collapsed"));
+  el("themes").classList.toggle("collapsed"));
+el("observe-toggle").addEventListener("click", () =>
+  el("observe-sec").classList.toggle("collapsed"));
 
 refreshStock();
+loadStatus();
+loadDomains();
 loadArchive();
 loadThemes();
 </script>

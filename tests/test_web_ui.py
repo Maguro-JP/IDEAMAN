@@ -58,11 +58,17 @@ def server(tmp_path_factory):
         "IDEAMAN_STOCK": "3",
     }
     env.pop("IDEAMAN_TOKEN", None)
+    # 出力は PIPE ではなくファイルに受ける。PIPE は誰も読まないと
+    # 64KB で満杯になり、サーバ側のログ書き込みが止まって本体ごと
+    # 固まる（終了の合図も処理できず、後片付けが時間切れになった）。
+    # 起動時の在庫づくりは AI に繋がらない警告を大量に出すので、
+    # ブラウザで触るこのテストでは簡単に満杯になる。
+    log_file = open(work / "server.log", "wb")
     process = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "ideaman.app:app",
          "--host", "127.0.0.1", "--port", str(port)],
         env=env,
-        stdout=subprocess.PIPE,
+        stdout=log_file,
         stderr=subprocess.STDOUT,
     )
     url = f"http://127.0.0.1:{port}"
@@ -80,7 +86,13 @@ def server(tmp_path_factory):
         yield url
     finally:
         process.terminate()
-        process.wait(timeout=10)
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            # 合図で終わらないサーバを、テスト全体の失敗にしない。
+            process.kill()
+            process.wait(timeout=10)
+        log_file.close()
 
 
 @pytest.fixture
@@ -104,6 +116,17 @@ def page(server):
         browser.close()
 
 
+def _open_themes(page):
+    """テーマの欄を開く。開き方は画面の初期状態に合わせる。
+
+    作り直した画面ではテーマ節が最初から開いている。閉じている前提で
+    トグルを押すと、逆に閉じてしまって入力できなくなる。
+    """
+    if not page.is_visible("#theme-name"):
+        page.click("#themes-toggle")
+        page.wait_for_selector("#theme-name", state="visible")
+
+
 def test_the_page_loads_without_errors(page):
     """404 も JS 例外も出さないこと。
 
@@ -111,12 +134,12 @@ def test_the_page_loads_without_errors(page):
     サーバのログに出ていた。
     """
     assert page.title() == "IDEAMAN"
-    assert "溜まっている" in page.inner_text("#stock")
+    assert "考えの在庫" in page.inner_text("#stock")
     assert page.problems == []
 
 
 def test_registering_a_theme_changes_what_comes_out(page):
-    page.click("#themes-toggle")
+    _open_themes(page)
     page.fill("#theme-name", "受注フローを直す")
     page.fill("#theme-materials", "受注, 検品 ,請求")
     page.click("#theme-form button[type=submit]")
@@ -125,9 +148,11 @@ def test_registering_a_theme_changes_what_comes_out(page):
     chips = page.eval_on_selector_all("#theme-list .mat", "e => e.map(x => x.textContent)")
     assert chips == ["受注", "検品", "請求"], "前後の空白が落ちていない"
 
-    page.click("#summon")
+    page.click("#think")
     page.wait_for_function(
-        "() => document.querySelector('#idea').textContent.trim() !== '・・・'",
+        "() => { const t = document.querySelector('#idea').textContent;"
+        " return t.trim().length > 0 && !t.includes('考えています')"
+        " && !t.includes('「考える」を押すと'); }",
         timeout=30000,
     )
     text = page.inner_text("#idea")
@@ -137,7 +162,7 @@ def test_registering_a_theme_changes_what_comes_out(page):
 
 def test_a_junk_material_is_marked_so_it_can_be_removed(page):
     """CLI と doctor は警告するのに、Web だけ黙っていた。"""
-    page.click("#themes-toggle")
+    _open_themes(page)
     page.fill("#theme-name", "t")
     page.fill("#theme-materials", "受注,場合,検品")
     page.click("#theme-form button[type=submit]")
@@ -155,15 +180,17 @@ def test_a_junk_material_is_marked_so_it_can_be_removed(page):
 
 
 def test_rating_reaches_the_archive(page):
-    page.click("#themes-toggle")
+    _open_themes(page)
     page.fill("#theme-name", "t")
     page.fill("#theme-materials", "受注,検品,請求")
     page.click("#theme-form button[type=submit]")
     page.wait_for_selector("#theme-list .mat")
 
-    page.click("#summon")
+    page.click("#think")
     page.wait_for_function(
-        "() => document.querySelector('#idea').textContent.trim() !== '・・・'",
+        "() => { const t = document.querySelector('#idea').textContent;"
+        " return t.trim().length > 0 && !t.includes('考えています')"
+        " && !t.includes('「考える」を押すと'); }",
         timeout=30000,
     )
     idea = page.inner_text("#idea")
@@ -172,7 +199,10 @@ def test_rating_reaches_the_archive(page):
     page.wait_for_function("() => document.querySelector('.vote.chosen')")
 
     page.click("#archive-toggle")
-    page.wait_for_selector("#archive-list li")
+    page.wait_for_function(
+        "() => document.querySelector('#archive-list').textContent.includes('+1')",
+        timeout=30000,
+    )
     archive = page.inner_text("#archive-list")
     assert idea in archive
     assert "+1" in archive
