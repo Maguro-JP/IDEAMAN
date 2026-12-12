@@ -63,14 +63,14 @@ def server(tmp_path_factory):
     # 固まる（終了の合図も処理できず、後片付けが時間切れになった）。
     # 起動時の在庫づくりは AI に繋がらない警告を大量に出すので、
     # ブラウザで触るこのテストでは簡単に満杯になる。
-    log_file = open(work / "server.log", "wb")
-    process = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "ideaman.app:app",
-         "--host", "127.0.0.1", "--port", str(port)],
-        env=env,
-        stdout=log_file,
-        stderr=subprocess.STDOUT,
-    )
+    with (work / "server.log").open("wb") as log_file:
+        process = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "ideaman.app:app",
+             "--host", "127.0.0.1", "--port", str(port)],
+            env=env,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+        )
     url = f"http://127.0.0.1:{port}"
     try:
         for _ in range(200):
@@ -92,7 +92,6 @@ def server(tmp_path_factory):
             # 合図で終わらないサーバを、テスト全体の失敗にしない。
             process.kill()
             process.wait(timeout=10)
-        log_file.close()
 
 
 @pytest.fixture
