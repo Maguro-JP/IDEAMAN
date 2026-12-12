@@ -3,13 +3,15 @@
 
 ユーザーの指摘: 疑問を調べようとしない。自分の認識だけで済ませて調べようとしない。
 見るのは 3 つがそろったとき。
-  1. 最後の返答の、「❕ 疑い」の行の外に推測の語（たぶん、おそらく、はず、と思います、と思われ、記憶では、確か〜だった）がある
+  1. 最後の返答の、「🟡 疑い」の行の外に推測の語（たぶん、おそらく、はず、と思います、と思われ、記憶では、確か〜だった）がある
   2. このターンに、調べる呼び出し（Read、Grep、Glob、WebSearch、WebFetch、Context7、Exa、手元を見る・動かす Bash）が 1 回も無い
-  3. 返答に「❕ 疑い: …は調べられない（理由）」の行が無い
+  3. 返答に「🟡 疑い: …は調べられない（理由）」の行が無い
 偽の差し戻しを減らすことを先にする。コード、引用、言われたことのコピー（↩ の行、人の発言と同じ並び）、
-予想と実際を書く「❕ おかしい」の行は見ない。人が予想や意見を聞いたターンも見ない。
+予想と実際を書く「🟡 おかしい」の行は見ない。人が予想や意見を聞いたターンも見ない。
 
 最後の返答は、入力の last_assistant_message を先に見る（会話の記録は遅れて書かれる）。無ければ記録から読む。
+エージェントの終わり（SubagentStop と、SubagentHandback の PreToolUse。_cs.py の agent_view()）に登録すると、エージェントの報告の文を、
+そのエージェントの記録の全部（親の渡した仕事から後）と突き合わせる。差し戻しは 1 回だけ。
 推測の語を Stop フックで見る形は、florianbuetow/claude-code の agent-guardrails と skymanbp/cc-enforcer（どちらも MIT License）を参考にした。
 コードは取り込んでいない。語は日本語で書き直し、語だけでは止めない形にした（docs/SOURCES.md）。
 
@@ -38,8 +40,8 @@ THINK = re.compile(r"と思(?:います|いました|っています|う(?=[。�
 SURE_GUESS = ("だろう", "でしょう", "であろう", "かろう")
 VOLITION = re.compile(r"(?:たい|たく|[おこごそとのぼもろよ]う)$")  # 「直そうと思います」「進めたいと思います」は予定で、推測ではない
 
-DOUBT_LINE = re.compile(r"^\s*[❕!]\s*(?:疑い|おかしい)[:：]")
-ESCAPE = re.compile(r"^\s*[❕!]\s*疑い[:：][^\n]*(?:調べられ|確かめられ|調べようが|確かめようが)", re.M)
+DOUBT_LINE = re.compile(r"^\s*[❕🔵❗!✅❌🟡]\s*(?:疑い|おかしい)[:：]")
+ESCAPE = re.compile(r"^\s*[❕🔵❗!✅❌🟡]\s*疑い[:：][^\n]*(?:調べられ|確かめられ|調べようが|確かめようが)", re.M)
 # 人が予想や意見を聞いたターン。推測で答えるのが頼まれたこと
 ASKED = re.compile(r"どう思|思う[?？か]|思います[?？か]|予想(?:して|は[?？]|を(?:教|聞|出))|推測(?:して|でいい|で良い|でよい|を(?:教|聞|出))"
                    r"|見込みは|見立ては|意見(?:は|を)|感想(?:は|を)|印象(?:は|を)|勘で|ざっくり|だいたいで")
@@ -88,18 +90,19 @@ def main() -> int:
     if _cs.off():
         return 0
     d = _cs.read_event()
-    path = d.get("transcript_path")
-    if d.get("stop_hook_active") or not path or not os.path.isfile(path):
+    agent = _cs.agent_view(d)
+    path = agent[0] if agent is not None else d.get("transcript_path")
+    if (agent is None and d.get("stop_hook_active")) or not path or not os.path.isfile(path):
         return 0
     try:
-        turns = _cs.last_turns(path, 1)
+        turns = _cs.last_turns(path, 1, sidechain=agent is not None)
     except OSError:
         return 0
     if not turns:
         return 0
     turn = turns[-1]
-    last = d.get("last_assistant_message")
-    if not isinstance(last, str) or not last.strip():
+    last = agent[1] if agent is not None else d.get("last_assistant_message")
+    if agent is None and (not isinstance(last, str) or not last.strip()):
         last = turn["texts"][-1][1] if turn["texts"] else ""
     if not last.strip() or ESCAPE.search(last) or ASKED.search(turn["prompt"]):
         return 0
@@ -108,8 +111,12 @@ def main() -> int:
         return 0
     if any(_cs.is_lookup(c["name"], c["input"]) for c in turn["calls"]):
         return 0
+    if agent is not None:
+        print(f"報告に推測の語（{found[0]}）があるのに、1 回も調べていない。手元のコードと出力、入っている版、公式の文書の順に調べて、"
+              "分かったことを報告に書くか、「調べられない（理由）」と書いて、報告を出し直す（common-sense）", file=sys.stderr)
+        return 2
     print(f"推測の語（{found[0]}）があるのに、このターンで 1 回も調べていない。手元のコードと出力、--help と入っている版、公式の文書の順に調べ、"
-          "分かったことを ❕ で 1 行足す。調べられないなら「❕ 疑い: <何>は調べられない（理由）」を 1 行足す（common-sense）", file=sys.stderr)
+          "分かったことを 🔵 か 🟡 で 1 行足す。調べられないなら「🟡 疑い: <何>は調べられない（理由）」を 1 行足す（common-sense）", file=sys.stderr)
     return 2
 
 

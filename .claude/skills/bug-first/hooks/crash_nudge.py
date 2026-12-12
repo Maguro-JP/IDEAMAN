@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PostToolUse フック（Bash）: 実行の出力にクラッシュのマークがあるとき、バグとして帳簿に書いて先に直すよう 1 行で知らせる。
+"""PostToolUse フック（Bash）: 実行の出力にクラッシュのマークがあるとき、バグとして帳簿と Issue に残して先に直すよう 1 行で知らせる。
 
 ユーザーの決まり: 何よりもバグ修正を優先させる。特に致命的なバグ、クラッシュや操作不能、破損や漏洩等は即修正版を出す。
 クラッシュの出力を見ても、やり方を変えて先へ進み、落ちた物をそのまま残してしまう。止めはしない。
@@ -55,8 +55,30 @@ TEST_CMD = re.compile(r"\bpytest\b|\bunittest\b|\btest_\w+\.py\b|\w+_test\.(?:py
 TEST_OUT = re.compile(r"^Ran \d+ tests? in |^(?:FAIL|ERROR): \w+ \(|^=+ (?:FAILURES|ERRORS|test session starts|short test summary info) =+|^test result: (?:ok|FAILED)"
                       r"|^running \d+ tests?$|^Tests:\s+\d+ |^--- (?:FAIL|PASS): |^(?:ok|FAIL)\s+\S+\s+[\d.]+s$", re.M)
 # 探すコマンドと、ソースや文書を見るコマンド。出力にマークの文字があっても、クラッシュではない
+# 引用符の中の「|」（sed の正規表現など）は、コマンドの区切りではない
 SEARCH_CMD = re.compile(r"(?:^|[;&|(]\s*)(?:grep|egrep|fgrep|rg|ag|ack)\b|\bgit\s+(?:-C\s+\S+\s+)?(?:grep|diff|show|log|blame)\b")
-VIEW_SRC = re.compile(r"(?:^|[;&|(]\s*)(?:cat|head|tail|less|more|nl|bat|sed|awk)\b[^;&|]*\.(?:py|pyi|js|mjs|cjs|ts|tsx|jsx|rs|go|java|kt|c|cc|cpp|h|hpp|cs|rb|php|sh|bash|md|json|ya?ml|toml|html|css)\b")
+VIEW_SRC = re.compile(r"""(?:^|[;&|(]\s*)(?:cat|head|tail|less|more|nl|bat|sed|awk)\b(?:'[^'\n]*'|"[^"\n]*"|[^;&|'"])*\.(?:py|pyi|js|mjs|cjs|ts|tsx|jsx|rs|go|java|kt|c|cc|cpp|h|hpp|cs|rb|php|sh|bash|md|json|ya?ml|toml|html|css|txt|rst|cfg|ini|conf)\b""")
+# ファイルを読むだけのコマンド。拡張子が無いファイル（Makefile など）でも、中身を出しただけでクラッシュではない
+READ_ONLY = {"cat", "head", "tail", "less", "more", "nl", "bat", "sed", "awk", "cut", "uniq", "wc", "tr", "cd"}
+LOG_FILE = re.compile(r"\.(?:log|out|err)\b|/var/log/")  # ログは実行の出力が溜まった物なので、今まで通り見る
+
+
+# 読むだけのコマンドに見えて、別のコマンドを動かす・ファイルへ書く形（awk の system とコマンドへのパイプ、sed の e と w、置き換え $()・``・<()）
+RUNS_OTHER = re.compile(
+    r"\bsystem\s*\(|\|\s*&?\s*\"|\"\s*\|\s*getline\b|\$\(|`|[<>]\("
+    r"|\bsed\b[^;&|\n]*(?:\s-\w*i|--in-place)"
+    r"|(?:^|[;{}'\"\s\d$])[ewW]\s*(?=[\s;}'\"]|$)|/[gIimMp0-9]*[ew](?=\s|[;}'\"]|$)")
+
+
+def only_reads(cmd: str) -> bool:
+    """引用符の外の区切りで分けた各部分が、すべてファイルを読むだけのコマンドか。"""
+    if RUNS_OTHER.search(cmd):
+        return False  # 読むだけと言えない形は、実行の出力として見る
+    bare = re.sub(r"'[^'\n]*'|\"[^\"\n]*\"", "Q", cmd)
+    parts = [p.split() for p in re.split(r"[;&|\n]+", bare) if p.strip()]
+    return bool(parts) and all(p[0] in READ_ONLY for p in parts) and not LOG_FILE.search(cmd)
+
+
 FRAME = re.compile(r'^\s*File "([^"\n]+)", line \d+', re.M)
 OWN_SCRIPT = re.compile(r"^<(?:string|stdin)>$")
 INSTALLED = re.compile(r"site-packages|dist-packages|/lib/python\d|node_modules")
@@ -100,7 +122,7 @@ def traceback_sig(text: str, start: int):
 
 def crash(cmd: str, text: str):
     """(マークの名前, 同じクラッシュかを比べる形)。クラッシュの出力でなければ None。"""
-    if not text.strip() or SEARCH_CMD.search(cmd) or VIEW_SRC.search(cmd):
+    if not text.strip() or SEARCH_CMD.search(cmd) or VIEW_SRC.search(cmd) or only_reads(cmd):
         return None
     for name, pat in HARD:
         m = pat.search(text)
@@ -183,7 +205,7 @@ def main() -> int:
         # 知らせた 1 件だけを覚える。同じターンの別のクラッシュは、もう一度出たときに知らせる
         st["said"] = (st["said"] + [key])[-100:]
         st["n"] += 1
-        say = f"クラッシュの出力（{hit[0]}: {hit[1][:60]}）。バグとして帳簿に書き、先に直す（bug-first の bugs.py --add）"
+        say = f"クラッシュの出力（{hit[0]}: {hit[1][:60]}）。落ちた試験なら、試験が設計に沿っているかを先に見て、間違っている側を直す。バグは帳簿と Issue に残し、先に直す（bug-first の bugs.py --add が両方に書く）"
         break
     _bf.save(sid, "crash", st)
     if say:
