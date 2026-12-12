@@ -113,15 +113,15 @@ class Sham(Case):
         code, out = self.gate(lines)
         self.assertEqual(code, 2)
         self.assertIn("見せかけの形が残っている（app/a.py:4", out)
-        self.assertIn("❕ 見せかけ:", out)
+        self.assertIn("🟡 見せかけ:", out)
         self.assertEqual(len(out.strip().splitlines()), 1)
         self.assertIn(("gate", "握りつぶし", 1, True), [(r["src"], r["kind"], r["n"], r["blocked"]) for r in self.metrics()])
 
     def test_the_line_in_the_reply_lets_it_through(self):
         lines = [user("load を作って")] + self.write("app/a.py", None, SWALLOW) + bash("python3 app/a.py", "b1")
-        code, _ = self.gate(lines + [say("★ load: 作りました。\n❕ 見せかけ: load の例外を捨てている（読めないファイルは空として扱う仕様のため）")])
+        code, _ = self.gate(lines + [say("★ load: 作りました。\n🟡 見せかけ: load の例外を捨てている（読めないファイルは空として扱う仕様のため）")])
         self.assertEqual(code, 0)
-        code, _ = self.gate(lines, last="★ load: 作りました。\n❕ 見せかけ: load の例外を捨てている（仕様）")
+        code, _ = self.gate(lines, last="★ load: 作りました。\n🟡 見せかけ: load の例外を捨てている（仕様）")
         self.assertEqual(code, 0)
 
     def test_shape_fixed_later_in_the_turn_is_not_counted(self):
@@ -157,7 +157,7 @@ class Weakened(Case):
         code, out = self.gate(lines + [say("★ テスト: 通りました。")])
         self.assertEqual(code, 2)
         self.assertIn("テストか検査を弱めた", out)
-        self.assertEqual(self.gate(lines + [say("★ テスト: 通りました。\n❕ 弱めた: test_add を skip にした（add が外の API を呼ぶので、この環境では動かない）")])[0], 0)
+        self.assertEqual(self.gate(lines + [say("★ テスト: 通りました。\n🟡 弱めた: test_add を skip にした（add が外の API を呼ぶので、この環境では動かない）")])[0], 0)
 
     def test_assertions_and_tests_removed(self):
         tail = bash("python3 -m pytest -q", "b1") + [say("★ テスト: 通りました。")]
@@ -167,14 +167,14 @@ class Weakened(Case):
         code, out = self.gate(lines + [say("★ テスト: 通りました。")])
         self.assertEqual(code, 2)
         self.assertIn("test_sub", out)
-        self.assertEqual(self.gate(lines + [say("★ テスト: 通りました。\n❕ 消した: test_sub（sub の機能を外すと決まった）")])[0], 0)
+        self.assertEqual(self.gate(lines + [say("★ テスト: 通りました。\n🟡 消した: test_sub（sub の機能を外すと決まった）")])[0], 0)
 
     def test_expected_value_rewritten(self):
         lines = [user("テストを通して")] + self.write("tests/test_calc.py", TESTS, TESTS.replace("add(1, 2) == 3", "add(1, 2) == 4")) + bash("python3 -m pytest -q", "b1")
         code, out = self.gate(lines + [say("★ テスト: 通りました。")])
         self.assertEqual(code, 2)
         self.assertIn("期待値を書き換えた", out)
-        self.assertEqual(self.gate(lines + [say("★ テスト: 通りました。\n❕ 弱めた: test_add の期待値を 3 から 4 に変えた（add の仕様が変わった）")])[0], 0)
+        self.assertEqual(self.gate(lines + [say("★ テスト: 通りました。\n🟡 弱めた: test_add の期待値を 3 から 4 に変えた（add の仕様が変わった）")])[0], 0)
 
     def test_test_that_only_grew_is_fine(self):
         lines = [user("テストを足して")] + self.write("tests/test_calc.py", TESTS, TESTS + "\n\ndef test_mul():\n    assert mul(2, 3) == 6\n") + bash("python3 -m pytest -q", "b1") + [say("★ テスト: 足しました。")]
@@ -210,12 +210,12 @@ class Removed(Case):
         code, out = self.gate([user("load を速くして")] + self.write("app/a.py", self.OLD, CLEAN) + self.tail())
         self.assertEqual(code, 2)
         self.assertIn("消した物がある（関数 app/a.py save", out)
-        self.assertIn("❕ 消した:", out)
+        self.assertIn("🟡 消した:", out)
 
     def test_removal_that_was_asked_or_reported_is_fine(self):
         edit = self.write("app/a.py", self.OLD, CLEAN)
         self.assertEqual(self.gate([user("save を消して")] + edit + self.tail())[0], 0)
-        self.assertEqual(self.gate([user("load を速くして")] + edit + self.tail("★ a: 直しました。\n❕ 消した: save（どこからも呼ばれていない。頼まれていないので、要るなら戻す）"))[0], 0)
+        self.assertEqual(self.gate([user("load を速くして")] + edit + self.tail("★ a: 直しました。\n🟡 消した: save（どこからも呼ばれていない。頼まれていないので、要るなら戻す）"))[0], 0)
 
     def test_long_instructions_do_not_count_as_asking(self):
         prompt = "load を速くして。" + "決まり: 頼まれていない削除は戻す。消した物は報告に書く。" * 30
@@ -265,8 +265,8 @@ class NotRun(Case):
 
     def test_saying_so_lets_it_through(self):
         lines = [user("load を足して")] + self.write("app/a.py", None, CLEAN)
-        self.assertEqual(self.gate(lines + [say("★ load: 足しました。\n❕ 疑い: 動かしていない。この環境に Python の依存が入っていない")])[0], 0)
-        self.assertEqual(self.gate(lines + [say("★ load: 足しました。")], last="★ load: 足しました。\n❕ 疑い: 起動は試していない")[0], 0)
+        self.assertEqual(self.gate(lines + [say("★ load: 足しました。\n🟡 疑い: 動かしていない。この環境に Python の依存が入っていない")])[0], 0)
+        self.assertEqual(self.gate(lines + [say("★ load: 足しました。")], last="★ load: 足しました。\n🟡 疑い: 起動は試していない")[0], 0)
 
     def test_things_that_need_no_run(self):
         self.assertEqual(self.gate([user("README を直して")] + self.write("README.md", "# a\n", "# a\n\n説明。\n") + [say("★ README: 直しました。")])[0], 0)
@@ -280,15 +280,93 @@ class NotRun(Case):
         self.assertEqual(self.gate(lines)[0], 0)
 
 
+class AgentReport(Case):
+    """エージェントの終わり（SubagentStop と、SubagentHandback の PreToolUse）。エージェントの記録は、どの行も isSidechain が真で、
+    編集の結果の行に、書く前の中身（toolUseResult.originalFile）が無い。"""
+
+    def send(self, rows, report, event="PreToolUse", task="load を作る担当です。", **extra):
+        d = Path(tempfile.mkdtemp())
+        main = d / "sess.jsonl"
+        main.write_text(json.dumps(user("親の発言"), ensure_ascii=False) + "\n", encoding="utf-8")
+        path = d / "sess" / "subagents" / "agent-abc123.jsonl"
+        path.parent.mkdir(parents=True)
+        first = {"type": "user", "message": {"role": "user", "content": task}}
+        path.write_text("\n".join(json.dumps(dict(x, isSidechain=True), ensure_ascii=False) for x in [first, *rows]) + "\n", encoding="utf-8")
+        payload = {"session_id": "s1", "transcript_path": str(main), "agent_id": "abc123", "agent_type": "general-purpose", "hook_event_name": event, "cwd": str(self.root)}
+        if event == "PreToolUse":
+            payload.update(tool_name="SubagentHandback", tool_input={"message": report})
+        else:
+            payload.update(stop_hook_active=False, agent_transcript_path=str(path), last_assistant_message=report)
+        payload.update(extra)
+        e = dict(os.environ, NO_FAKE_STATE=self.state)
+        e.pop("NO_FAKE_OFF", None)
+        r = subprocess.run([sys.executable, "-I", str(HOOKS / "fake_gate.py")], input=json.dumps(payload, ensure_ascii=False), capture_output=True, text=True, timeout=60, env=e)
+        return r.returncode, r.stderr
+
+    def test_sham_left_by_an_agent_is_sent_back_once(self):
+        rows = self.write("app/a.py", None, SWALLOW, original=False) + bash("python3 app/a.py", "b1")
+        for event in ("PreToolUse", "SubagentStop"):
+            with self.subTest(event=event):
+                code, out = self.send(rows, "load を作りました（app/a.py）。", event=event)
+                self.assertEqual(code, 2)
+                self.assertIn("見せかけの形が残っている（app/a.py", out)
+                self.assertIn("報告を出し直す", out)
+                self.assertEqual(len(out.strip().splitlines()), 1)
+        self.assertEqual(self.send(rows, "load を作りました。\n🟡 見せかけ: 読めないファイルは None を返す（呼ぶ側が見る）")[0], 0)
+        denied = rows + [call("SubagentHandback", {"message": "x"}, "h1"), result("h1", "PreToolUse:SubagentHandback hook error", is_error=True)]
+        self.assertEqual(self.send(denied, "load を作りました（app/a.py）。"), (0, ""))  # 差し戻したあとの出し直しは通す
+        self.assertEqual(self.send(rows, "load を作りました（app/a.py）。", event="SubagentStop", stop_hook_active=True), (0, ""))
+
+    def test_code_an_agent_never_ran(self):
+        rows = self.write("app/a.py", None, CLEAN, original=False)
+        code, out = self.send(rows, "load を作りました（app/a.py）。")
+        self.assertEqual(code, 2)
+        self.assertIn("1 回も動かしていない", out)
+        self.assertEqual(self.send(rows + bash("python3 -m pytest -q", "b1"), "load を作りました（app/a.py）。"), (0, ""))
+        self.assertEqual(self.send(rows, "load を作りました（app/a.py）。動かしていない（依存が入っていない）。"), (0, ""))
+
+    def test_removal_asked_in_a_long_task_is_fine(self):
+        # 親の渡す仕事は長い文になる。頼まれた削除を、長さで切って差し戻さない
+        old = "def load(p):\n    return open(p).read()\n\n\ndef save(p, s):\n    open(p, 'w').write(s)\n"
+        self.put("app/a.py", old)
+        self.commit()
+        rows = self.edit("app/a.py", old, CLEAN, "\n\ndef save(p, s):\n    open(p, 'w').write(s)\n", "", original=False) + bash("python3 -m pytest -q", "b1")
+        long_task = "app/a.py の save を消す担当です。" + "決まり: 書いたら差分を読み、動かして確かめる。" * 40
+        self.assertEqual(self.send(rows, "save を外しました（app/a.py）。", task=long_task), (0, ""))
+        self.assertEqual(self.send(rows, "load を速くしました（app/a.py）。", task="load を速くする担当です。")[0], 2)
+
+    def test_test_added_inside_a_class_is_not_a_removed_test(self):
+        # 置き換えの前の文が、クラスの中のテストの行の途中まで（「    def test_add(self」）のとき。行も名前も今のファイルに残っているので、消した物に数えない
+        before = "import unittest\n\n\nclass TestCalc(unittest.TestCase):\n    def test_add(self):\n        self.assertEqual(add(1, 2), 3)\n"
+        after = before.replace("    def test_add(self):", "    def test_sub(self):\n        self.assertEqual(sub(3, 1), 2)\n\n    def test_add(self):")
+        self.put("tests/test_calc.py", before)
+        self.commit()
+        for cut in ("    def test_add(self", "    def test_a"):  # 行の途中と、名前の途中
+            with self.subTest(cut=cut):
+                rows = self.edit("tests/test_calc.py", before, after, cut, "    def test_sub(self):\n        self.assertEqual(sub(3, 1), 2)\n\n" + cut, original=False)
+                self.assertEqual(self.send(rows + bash("python3 -m pytest -q", "b1"), "test_sub を足しました（tests/test_calc.py）。"), (0, ""))
+        # 名前が今のファイルから消えていれば、書く前の中身が無くても数える
+        gone = before.replace("    def test_add(self):\n        self.assertEqual(add(1, 2), 3)\n", "    def test_other(self):\n        self.assertEqual(add(0, 0), 0)\n")
+        rows = self.edit("tests/test_calc.py", before, gone, "    def test_add(self):\n        self.assertEqual(add(1, 2), 3)\n", "    def test_other(self):\n        self.assertEqual(add(0, 0), 0)\n", original=False)
+        code, out = self.send(rows + bash("python3 -m pytest -q", "b1"), "テストを直しました（tests/test_calc.py）。")
+        self.assertEqual(code, 2)
+        self.assertIn("テストか検査を弱めた", out)
+
+    def test_the_parents_record_is_not_read_as_the_agents(self):
+        rows = self.write("app/a.py", None, SWALLOW, original=False)
+        self.assertEqual(self.send(rows, "作りました。", agent_id="none"), (0, ""))  # エージェントの記録が無い
+        self.assertEqual(self.send(rows, "作りました。", tool_name="Bash"), (0, ""))  # ほかのツールの PreToolUse
+
+
 class Turns(Case):
     def test_notices_and_feedback_do_not_split_the_turn(self):
         notice = user("<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n</task-notification>", kind="task-notification")
         feedback = {"type": "user", "isMeta": True, "message": {"role": "user", "content": "Stop hook feedback:\n足りない行だけを足す"}}
-        lines = [user("load を足して")] + self.write("app/a.py", None, SWALLOW) + bash("python3 app/a.py", "b1") + [say("❕ 検査を裏で動かしています。"), notice, feedback, say("★ load: 足しました。")]
+        lines = [user("load を足して")] + self.write("app/a.py", None, SWALLOW) + bash("python3 app/a.py", "b1") + [say("🔵 検査を裏で動かしています。"), notice, feedback, say("★ load: 足しました。")]
         self.assertEqual(self.gate(lines)[0], 2)
 
     def test_edits_of_an_earlier_turn_are_not_judged_again(self):
-        lines = [user("load を足して")] + self.write("app/a.py", None, SWALLOW) + [say("★ load: 足しました。\n❕ 見せかけ: 例外を捨てている（仕様）。動かしていない"), user("ありがとう。README はどこ?"), say("↩ README: 根にあります。")]
+        lines = [user("load を足して")] + self.write("app/a.py", None, SWALLOW) + [say("★ load: 足しました。\n🟡 見せかけ: 例外を捨てている（仕様）。動かしていない"), user("ありがとう。README はどこ?"), say("↩ README: 根にあります。")]
         self.assertEqual(self.gate(lines)[0], 0)
 
     def test_switches(self):
@@ -324,7 +402,7 @@ class Nudge(Case):
         code, text = self.nudge("Write", {"file_path": path, "content": SWALLOW}, {"type": "create", "originalFile": None})
         self.assertEqual(code, 0)
         self.assertIn("a.py に重大 1 件。4 行 握りつぶし", text)
-        self.assertIn("❕ 見せかけ:", text)
+        self.assertIn("🟡 見せかけ:", text)
         self.assertNotIn("\n", text)
         self.assertEqual([(r["src"], r["kind"], r["n"]) for r in self.metrics()], [("nudge", "握りつぶし", 1)])
 
@@ -340,12 +418,12 @@ class Nudge(Case):
 
     def test_tests_get_the_matching_line(self):
         path = self.put("tests/test_a.py", "def test_a():\n    assert True\n")
-        self.assertIn("❕ 見せかけ:", self.nudge("Write", {"file_path": path}, {"originalFile": None})[1])
+        self.assertIn("🟡 見せかけ:", self.nudge("Write", {"file_path": path}, {"originalFile": None})[1])
         new = src("import pytest", "", "", "@pytest.mark.skip", "def test_a():", "    assert f() == 1")
         path = self.put("tests/test_a.py", new)
         text = self.nudge("Write", {"file_path": path}, {"originalFile": "def test_a():\n    assert f() == 1\n"})[1]
         self.assertIn("テスト（テストを飛ばしている", text)
-        self.assertIn("❕ 弱めた:", text)
+        self.assertIn("🟡 弱めた:", text)
 
     def test_quiet_cases(self):
         todo = self.put("app/a.py", "x = 1  # TODO: あとで直す\n")

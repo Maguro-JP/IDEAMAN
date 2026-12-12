@@ -20,7 +20,7 @@
 | ID | 何 | なぜ危ない | 直し方 | 元 |
 |---|---|---|---|---|
 | V01 | eval、exec、new Function に文字列でない物 | 任意のコードが動く | ast.literal_eval、JSON.parse、許す値の表 | B307、B102、A03 |
-| V02 | shell=True、os.system、child_process.exec に組み立てた文字列 | コマンドの注入 | 配列で渡す（shell=False、execFile、spawn） | B602、B605 |
+| V02 | shell=True、os.system、child_process.exec に、決まった文字列でないコマンド（変数、組み立てた文字列）。決まった文字列だけなら注意 | コマンドの注入 | 配列で渡す（shell=False、execFile、spawn） | B602、B605 |
 | V03 | pickle、marshal の読み込み | 細工したデータでコードが動く | json。読むなら署名を検証 | B301、B302 |
 | V04 | yaml.load に Loader 無し | 任意のオブジェクトの生成 | yaml.safe_load | B506 |
 | V05 | TLS の検証を切る（verify=False、CERT_NONE、rejectUnauthorized:false、curl -k） | 中間者に読まれる | 検証を戻す。自前の CA なら CA の束を渡す | B501 |
@@ -38,7 +38,9 @@
 | V17 | except して pass、catch して空 | 不具合が黙って消える | 記録するか、型を絞る | B110 |
 | V18 | 入力の検査を assert で | -O で消える | if で検査して例外 | B101 |
 | V19 | git の --no-verify | フックの検査を飛ばす | フックを通す | 決まり |
-| V20 | 鍵やパスワードの直書き | 漏れる | 環境変数か保管庫。push 済みならローテート | B105、B106 |
+| V20 | 鍵やパスワードの直書き | 漏れる | 環境変数か保管庫。push 済みならローテート | B105〜B107 |
+| V21 | 細工した XML を読む（defusedxml を読み込むファイルは除く） | 外部実体や巨大な展開で落ちる、漏れる | defusedxml を使う | B313〜B319 |
+| V22 | timeout の無い requests と httpx の呼び出し | 相手が返さないと止まる | timeout を渡す | B113 |
 | D01、D02 | 依存の脆弱性（pip-audit、npm audit） | 知られた穴 | 版を上げる（vuln-watch の bump.py） | advisory |
 
 ## 情報の扱いや漏洩（info_scan.py、I 番号）

@@ -201,13 +201,14 @@ def findings(rows, found, kev_map):
         if r["ecosystem"] == "GitHub Actions" and ids:
             ref = r["version"] or ""
             if not SEMVER.match(ref):
-                if FLOATING.match(ref):
+                if FLOATING.match(ref) or re.fullmatch(r"[0-9a-f]{40}", ref):
                     floating.append({"repo": r["repo"], "name": r["name"], "ref": ref, "file": r["file"], "advisories": len(ids)})
                 continue
         seen_alias = set()
         for vid in ids:
             v = osv_vuln(vid)
-            if r["ecosystem"] == "GitHub Actions" and not affected_by(v, "GitHub Actions", r["name"], SEMVER.match(r["version"]).group(0).lstrip("v")):
+            m = SEMVER.match(r["version"] or "")
+            if r["ecosystem"] == "GitHub Actions" and (m is None or not affected_by(v, "GitHub Actions", r["name"], m.group(0).lstrip("v"))):
                 continue
             aliases = set(v.get("aliases") or []) | {vid}
             if aliases & seen_alias:
@@ -345,7 +346,7 @@ def report_md(rows, fs, nw, days: int, new_keys: set, floating=()) -> str:
           "- PyPI: requirements.txt の `==` を直す版にする（pyproject なら下限を上げる）。`scripts/bump.py <リポジトリ> <種類> <部品> <版>` が書き換える",
           "- GitHub Actions: `uses:` を直す版のタグか、40 桁のコミットの SHA に固定する",
           "- 直す版が「まだ無い」ものは、回避策があるかを ID のページで見て、無ければ使う所を外すか別の部品に替える",
-          "- PR を作る前とマージの前はユーザーの確認が要る（solo-pr-flow「出す前の確認」）。悪用済みと重大は、その日のうちに ❔ を出す", ""]
+          "- PR を作る前とマージの前は、検証が通れば聞かずに進める（solo-pr-flow「出す前の検証」）。方針で人のレビューが要るときだけ、悪用済みと重大を、その日のうちに ❓ で出す", ""]
     return "\n".join(L)
 
 

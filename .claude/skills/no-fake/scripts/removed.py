@@ -3,7 +3,7 @@
 
 ユーザーの指摘: わかっていてわざと壊す。
 直している途中で、要る物を黙って消す。消した本人は、差分を読んでも「足した物」しか見ない。だから消えた名前を機械で数える。
-頼まれていない削除は戻し、消すときは返答に「❕ 消した: <何>（理由。頼まれた、または置き換え先）」を書く。
+頼まれていない削除は戻し、消すときは返答に「🟡 消した: <何>（理由。頼まれた、または置き換え先）」を書く。
 
 使い方:
   removed.py [root] [--diff <base>] [--json]   base の既定は HEAD（まだコミットしていない変更）。
@@ -111,11 +111,16 @@ def removed_items(changes: list) -> list:
 
 def git_changes(root: Path, base: str) -> list:
     mb = fs.merge_base(root, base)
-    code, out = fs.git(root, "diff", "--name-status", "-M", "--no-color", mb)
+    # -z で受ける。引用符やバックスラッシュのある名前に git が引用符を付けて出し、その名前では前の中身を取れずに、消えた物が一覧から黙って抜けるため。
+    # -z の並びは「状態、名前」で、名前を変えた物（R）と写した物（C）だけ「状態、前の名前、今の名前」
+    code, out = fs.git(root, "diff", "--name-status", "-M", "-z", "--no-color", mb)
     changes = []
-    for line in out.splitlines() if code == 0 else []:
-        parts = line.split("\t")
-        status, old_path, new_path = parts[0][:1], parts[1], parts[-1]
+    parts = out.split("\0") if code == 0 else []
+    while len(parts) > 1 and parts[0]:
+        status = parts[0][:1]
+        n = 3 if status in "RC" else 2
+        old_path, new_path = parts[1], parts[n - 1]
+        parts = parts[n:]
         if status == "A":
             new = fs.read_text(root / new_path)
             changes.append((new_path, "A", None, new))

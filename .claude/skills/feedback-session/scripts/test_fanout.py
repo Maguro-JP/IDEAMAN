@@ -27,15 +27,20 @@ def make(tasks, **kw):
 
 
 class Models(unittest.TestCase):
-    def test_table_is_read_from_models_md(self):
-        self.assertEqual(CFG["models"]["普通"], {"session": "claude-sonnet-5-5", "agent": "sonnet"})
-        self.assertEqual(CFG["models"]["易しい"], {"session": "claude-haiku-5-5", "agent": "haiku"})
-        self.assertEqual(CFG["models"]["難しい"]["session"], fanout.SAME)
-        self.assertIn("設計", CFG["words"]["難しい"])
-
-    def test_ids_are_not_written_in_the_script(self):
-        src = (HERE / "fanout.py").read_text(encoding="utf-8")
-        self.assertNotRegex(src, r"claude-(sonnet|haiku|opus|fable)-\d")
+    def test_models_come_from_the_table_and_not_from_the_script(self):
+        # 表のモデルの ID を別の値にして読ませる。モデルの ID を fanout.py に直書きしていれば、元の ID が出て落ちる
+        text = fanout.MODELS_MD.read_text(encoding="utf-8")
+        text = text.replace("claude-opus-5-5", "model-from-table")
+        self.assertIn("model-from-table", text)
+        with tempfile.TemporaryDirectory() as d:
+            table = Path(d) / "models.md"
+            table.write_text(text, encoding="utf-8")
+            cfg = fanout.load_models(table)
+        p = fanout.plan([task("README の書き直し", ["README.md"]), task("スキルの一覧の更新", ["docs/USAGE.md"]), task("フックの判定を直す", [".claude/skills/x/hooks/a.py"])],
+                        cfg, repo="owner/repo", branch="claude/work-1", parent_model=PARENT)
+        self.assertEqual({b["topic"]: b["model"] for b in p["bundles"]},
+                         {"README の書き直し": "model-from-table", "スキルの一覧の更新": "model-from-table", "フックの判定を直す": "model-from-table"})
+        self.assertNotRegex(json.dumps(p, ensure_ascii=False), r"claude-(opus|sonnet|haiku)-")
 
     def test_difficulty_by_words_and_scale(self):
         self.assertEqual(fanout.difficulty(task("フックの判定を直す", ["a"]), CFG), "難しい")
@@ -49,10 +54,12 @@ class Models(unittest.TestCase):
         self.assertEqual(fanout.difficulty(task("設計", ["a"], difficulty="易しい"), CFG), "易しい")  # 渡された物が先
 
     def test_model_for(self):
-        self.assertEqual(fanout.model_for("難しい", PARENT, CFG), {"session": PARENT, "agent": "fable"})
-        self.assertEqual(fanout.model_for("普通", PARENT, CFG), {"session": "claude-sonnet-5-5", "agent": "sonnet"})
-        self.assertEqual(fanout.model_for("易しい", PARENT, CFG), {"session": "claude-haiku-5-5", "agent": "haiku"})
-        self.assertEqual(fanout.model_for("難しい", "", CFG), {"session": None, "agent": None})  # 親が分からなければ省く
+        self.assertEqual(fanout.model_for("難しい", PARENT, CFG), {"session": "claude-opus-5-5", "agent": "opus", "effort": "low"})  # サブは opus の最低
+        self.assertEqual(fanout.model_for("普通", PARENT, CFG), {"session": "claude-opus-5-5", "agent": "opus", "effort": "low"})
+        self.assertEqual(fanout.model_for("易しい", PARENT, CFG), {"session": "claude-opus-5-5", "agent": "opus", "effort": "low"})
+        self.assertEqual(fanout.model_for("難しい", "", CFG), fanout.model_for("難しい", PARENT, CFG))  # サブのモデルは、親のモデルで変わらない
+        # エフォートの欄が無い古い表と、決まった語でない値は、難易度ごとの値になる（親のエフォートは、どこからも入らない）
+        self.assertEqual([fanout.effort_of(lv, cell) for lv, cell in (("易しい", ""), ("普通", "ultra"), ("難しい", "MAX"))], ["low", "low", "max"])
 
 
 class Plan(unittest.TestCase):
@@ -61,8 +68,10 @@ class Plan(unittest.TestCase):
         self.assertTrue(p["split"])
         self.assertEqual(len(p["bundles"]), 2)
         by = {b["topic"]: b for b in p["bundles"]}
-        self.assertEqual(by["README の書き直し"]["model"], "claude-sonnet-5-5")
-        self.assertEqual(by["フックの判定を直す"]["model"], PARENT)
+        self.assertEqual(by["README の書き直し"]["model"], "claude-opus-5-5")
+        self.assertEqual(by["フックの判定を直す"]["model"], "claude-opus-5-5")  # 難しい作業も、親と同じモデルにしない
+        # エフォートも難易度で選び、create_session に渡す欄に入る（内容にそった値。親の max を引き継がない）
+        self.assertEqual((by["README の書き直し"]["create_session"]["effort"], by["フックの判定を直す"]["create_session"]["effort"]), ("low", "low"))
         self.assertEqual(by["README の書き直し"]["title"], "FB repo README の書き直し")
         self.assertIn("feedback-session:auto", by["README の書き直し"]["tags"])
         self.assertEqual(by["README の書き直し"]["deny"], [".claude/skills/x/hooks/a.py"])
@@ -101,6 +110,20 @@ class Plan(unittest.TestCase):
         p = make([task("README を直す", ["README.md"]), task("B を作る", ["b"]), task("C を作る", ["c"]), task("場所の無い作業を作る", [])], keep=["README.md"])
         self.assertEqual(sorted(t["why"] for t in p["parent_tasks"]), ["親が持つ場所に触る", "触る場所が分からない"])
         self.assertIn("README.md", p["bundles"][0]["deny"])
+
+    def test_agents_mode_hands_every_task_to_background_worktree_agents(self):
+        # エージェントの形では親に作業を残さない（親は取りまとめだけ）。1 束でも出し、場所の分からない物は 1 本にまとめる
+        p = make([task("誤字", ["a.md"], steps=3)], agents=True)
+        self.assertTrue(p["split"])
+        p = make([task("誤字", ["a.md"], steps=3), task("場所の無い作業 1", []), task("場所の無い作業 2", []), task("README を直す", ["README.md"])],
+                 agents=True, keep=["README.md"])
+        self.assertEqual([t["why"] for t in p["parent_tasks"]], ["親が持つ場所に触る"])
+        self.assertEqual(len(p["bundles"]), 2)
+        for b in p["bundles"]:
+            self.assertNotIn("create_session", b)
+            self.assertEqual((b["agent"]["run_in_background"], b["agent"]["isolation"]), (True, "worktree"))
+            self.assertEqual(b["agent"]["effort"], b["effort"])  # Agent ツールにも、表のエフォートを渡す
+            self.assertEqual(fanout.missing_rules(b["agent"]["prompt"]), [])
 
     def test_prompt_has_every_rule(self):
         p = make([task("README の書き直し", ["README.md"], detail="魅せる形にする", done="readme_check.py が 10/10"), task("B を作る", ["b"])])
@@ -141,10 +164,10 @@ class Plan(unittest.TestCase):
                                 "--json", str(j), "--md", str(m)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             data = json.loads(j.read_text(encoding="utf-8"))
-            self.assertEqual([b["model"] for b in data["bundles"]], ["claude-sonnet-5-5", PARENT])
+            self.assertEqual([b["model"] for b in data["bundles"]], ["claude-opus-5-5", "claude-opus-5-5"])
             self.assertIn("```", m.read_text(encoding="utf-8"))
             self.assertNotIn("```", r.stdout)  # 会話には表だけ。プロンプトの全文はファイル
-            self.assertIn("| FB repo README の書き直し | 普通 | claude-sonnet-5-5 | sonnet |", r.stdout)
+            self.assertIn("| FB repo README の書き直し | 普通 | claude-opus-5-5 | opus |", r.stdout)
 
 
 class RecordAndStatus(unittest.TestCase):

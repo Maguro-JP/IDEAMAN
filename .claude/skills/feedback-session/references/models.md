@@ -1,17 +1,23 @@
 # 難易度とモデル
 
-指示の難易度でモデルを選ぶ。`scripts/fanout.py` がこの表を読むので、モデルの ID はここだけに書く
+指示の難易度で、モデルとエフォートを選ぶ（内容にそった物を選ぶ）。`scripts/fanout.py` がこの表を読むので、モデルの ID とエフォートはここだけに書く
 （ID は変わる。スキルの文やフックに散らさない）。表の列の名前と順番は変えない。
 
 ## モデルの表
 
-「親と同じ」は、親のセッションの `session_context.model` をそのまま渡す。Agent ツールでは model を省く（親のモデルで動く）。
+サブ（AI が作るエージェントと子のセッション）は、ユーザーの指定が無い限り、モデルは opus、エフォートは標準（medium）以下にし、できるだけ最低（low）にする。
+haiku と sonnet は使わない。親より上のサブは立てない。難しい所は親が自分でやり、サブに出すときも表の値にする。
+effort の標準は、モデルの既定の値（[公式の文書](https://code.claude.com/docs/en/model-config) を 2026-12-12 に読んだ）。
 
-| 難易度 | create_session の model | Agent の model |
-|---|---|---|
-| 難しい | 親と同じ | 親と同じ |
-| 普通 | claude-sonnet-5-5 | sonnet |
-| 易しい | claude-haiku-5-5 | haiku |
+| 難易度 | create_session の model | Agent の model | エフォート |
+|---|---|---|---|
+| 難しい | claude-opus-5-5 | opus | low |
+| 普通 | claude-opus-5-5 | opus | low |
+| 易しい | claude-opus-5-5 | opus | low |
+
+model と effort は、省かずに表の値を渡す。使える effort は low・medium・high・xhigh・max。省くと、親と同じモデルで動き、親と同じモデルのサブは、親のエフォート（max や xhigh でも）で動く。
+low で足りなかった作業は、medium まで上げてよい。表から外れた値（opus でないモデル、high・xhigh・max、fork）は、ユーザーがその作業に指定したときだけ使う。
+プロンプトに `ユーザーの指定: 「ユーザーの言葉」` を 1 行入れると、フック（`.claude/skills/token-efficiency/hooks/agent_budget.py`）が、その言葉を会話の記録と照合して通す。
 
 ## 難易度の語
 

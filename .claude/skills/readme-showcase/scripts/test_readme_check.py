@@ -53,6 +53,10 @@ python3 app.py docs/
 
 出力の最後の行が `誤り 0` なら通っています。[設計](docs/design.md) も見てください。
 
+## 開発に使っている物
+
+Python 3 の標準ライブラリだけで動かしています。
+
 ## ライセンス
 
 MIT License。[LICENSE](LICENSE) を見てください。
@@ -68,6 +72,8 @@ class Check(unittest.TestCase):
         (self.root / "docs" / "img" / "screenshot.png").write_bytes(b"\x89PNG")
         (self.root / "docs" / "design.md").write_text("# 設計\n", encoding="utf-8")
         (self.root / "LICENSE").write_text("MIT\n", encoding="utf-8")
+        (self.root / "app.py").write_text("print(1)\n", encoding="utf-8")
+        (self.root / "b.py").write_text("print(2)\n", encoding="utf-8")
         self.readme = self.root / "README.md"
 
     def tearDown(self):
@@ -78,9 +84,9 @@ class Check(unittest.TestCase):
         items = check(self.readme, self.root)
         return {i["name"]: i for i in items}, score(items)
 
-    def test_good_is_10(self):
+    def test_good_is_full(self):
         items, (ok, ng, warn) = self.run_check(GOOD)
-        self.assertEqual((ok, ng, warn), (10, 0, 0), [i for i in items.values() if i["status"] != "OK"])
+        self.assertEqual((ng, warn, ok), (0, 0, len(items)), [i for i in items.values() if i["status"] != "OK"])
 
     def test_missing_quick_license_badge(self):
         text = GOOD.replace("## クイックスタート", "## 手順").replace("## ライセンス", "## 謝辞")
@@ -89,7 +95,25 @@ class Check(unittest.TestCase):
         self.assertEqual(items["クイックスタート"]["status"], "NG")
         self.assertEqual(items["ライセンス"]["status"], "NG")
         self.assertEqual(items["バッジ"]["status"], "NG")
-        self.assertLess(ok, 10)
+        self.assertLess(ok, len(items))
+
+    def test_stack_section(self):
+        name = "開発に使っている物"
+        # 節が無い: NG
+        items, _ = self.run_check(GOOD.replace("## 開発に使っている物\n\nPython 3 の標準ライブラリだけで動かしています。\n\n", ""))
+        self.assertEqual(items[name]["status"], "NG")
+        # 節はあるが、主な言語（Python）の名指しが無い: 注意
+        items, _ = self.run_check(GOOD.replace("Python 3 の標準ライブラリだけで", "標準の道具だけで"))
+        self.assertEqual(items[name]["status"], "注意")
+        # 英語の見出しでも、言語があれば OK
+        items, _ = self.run_check(GOOD.replace("## 開発に使っている物", "## Built with"))
+        self.assertEqual(items[name]["status"], "OK")
+        # .claude/ があるリポジトリは Claude Code の語が要る
+        (self.root / ".claude").mkdir()
+        items, _ = self.run_check(GOOD)
+        self.assertEqual(items[name]["status"], "注意")
+        items, _ = self.run_check(GOOD.replace("だけで動かしています。", "だけで動かし、Claude Code で開発しています。"))
+        self.assertEqual(items[name]["status"], "OK")
 
     def test_license_file_missing(self):
         (self.root / "LICENSE").unlink()
@@ -126,6 +150,22 @@ class Check(unittest.TestCase):
         self.assertEqual(items["1 文"]["status"], "NG")
         items, _ = self.run_check(GOOD.replace("ファイルを 1 本のコマンドで整えるツールです。", "あ" * 130))
         self.assertEqual(items["1 文"]["status"], "注意")
+
+    def test_main_languages_count_files_with_japanese_names(self):
+        # git は、日本語などの名前に引用符を付けて出す。そのまま読むと、拡張子が合わずに、そのファイルが言語の数から黙って抜ける
+        import subprocess
+        from readme_check import main_languages
+        for n in ("道具.py", "計算.py", "a.js", "b.js", "c.js"):  # setUp の app.py と b.py を足して、Python 4、JavaScript 3
+            (self.root / n).write_text("x\n", encoding="utf-8")
+        try:  # UTF-8 でない名前が 1 つあっても、そこで落ちずに、ほかのファイルを数える
+            with open(os.path.join(os.fsencode(str(self.root)), b"bad\xff.py"), "wb") as f:
+                f.write(b"x\n")
+        except (OSError, ValueError):
+            pass  # この環境では、その名前のファイルを作れない
+        (self.root / ".git").rmdir()
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
+        self.assertEqual([n for n, _ in main_languages(self.root)], ["Python", "JavaScript"])
 
     def test_cli_diff_mode(self):
         import subprocess
