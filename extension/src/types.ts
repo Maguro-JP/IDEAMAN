@@ -15,6 +15,8 @@ export interface Template {
   tone: string;
   needs: string[];
   text: string;
+  /** 選ぶ重み（省くと 1）。出力を型ごとに読んで決めた値。 */
+  weight?: number;
 }
 
 export interface Lexicon {

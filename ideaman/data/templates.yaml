@@ -22,14 +22,20 @@
 # 鍵は『全部公開する』こと」——どちらも何を比べているのか言っていないので、
 # 読み手に全部の仕事を投げている。側面を入れると、比較の的が決まる。
 
+# weight: その型を選ぶ重み（省くと 1）。**出力を型ごとに読んで決めた値**（2026-12-14、
+# 10 回 × 40 件を受け取り、型ごとに 5 件ずつ読んだ）。当たりの多い型（仕組み、外の話、
+# 取り除く、一人のため、借りる、問い）を厚く、問いかけや試し方を乱数で後ろに付けるだけの
+# 型（制約つきの問い、材料 2 つ）を薄くした。消してはいない——読み直して戻せるように。
 templates:
   # --- 具体策 -------------------------------------------------------
   - id: swap_aspect
+    weight: 0.5
     tone: proposal
     needs: [material, aspect, operation_v, probe]
     text: "{material}の{aspect}を{operation_v}。まず{probe}。"
 
   - id: borrow_from
+    weight: 2
     tone: proposal
     needs: [material, concept_a, aspect, probe]
     text: "{concept_a}のやり方を{material}に持ち込む。見るのは{aspect}。まず{probe}。"
@@ -38,6 +44,7 @@ templates:
   # 言うだけで中身を読み手に任せていた。こちらは一文を運ぶ。
   # 一文が主語を含むかどうかは採取元しだいなので、主語は括弧で添える。
   - id: mechanism_transfer
+    weight: 3
     tone: proposal
     needs: [material, mechanism]
     text: "{mechanism_how}（{mechanism}）。{material}の{mechanism_aspect}で同じことをするなら、何が要るか。"
@@ -45,6 +52,7 @@ templates:
   # 外から持ち帰った話（フィードの見出し）を、それが触れている材料に当てる。
   # 題はよその人の文なので、形を選ばないように引用にして運ぶ。
   - id: news_link
+    weight: 3
     tone: question
     needs: [material, finding, aspect]
     text: "「{finding}」という話がある。{material}の{aspect}に引き寄せると、何を変えられるか。"
@@ -55,27 +63,32 @@ templates:
     text: "{constraint}{material}を作り直すとしたら、{aspect}はどうなるか。まず{probe}。"
 
   - id: remove_and_see
+    weight: 2
     tone: proposal
     needs: [material, aspect]
     text: "{material}から{aspect}を丸ごと取り除く。困る人がいれば、そこが本体。"
 
   - id: exaggerate
+    weight: 0.5
     tone: proposal
     needs: [material, aspect, operation]
     text: "{material}の{aspect}だけを極端にする。{operation}くらいまで。"
 
   - id: two_materials
+    weight: 0.25
     tone: proposal
     needs: [material, concept_a, aspect]
     text: "{material}と{concept_a}は、{aspect}だけ見れば同じではないか。"
 
   - id: for_one_person
+    weight: 2
     tone: proposal
     needs: [material, aspect]
     text: "いちばんヘビーに使う一人のためだけに{material}を作り直す。まず{aspect}が変わるはず。"
 
   # --- 問い ---------------------------------------------------------
   - id: question_aspect
+    weight: 0.5
     tone: question
     needs: [material, aspect, provocation]
     text: "{material}の{aspect}について——{provocation}。"
@@ -88,11 +101,13 @@ templates:
   # 疑問節専用。力関係と経緯を突く問い。名詞句の側面より刺さりやすい
   # 一方、動詞の目的語にはできないのでここに閉じ込める。
   - id: question_clause
+    weight: 2
     tone: question
     needs: [material, aspect_q]
     text: "{material}について、{aspect_q}。いま答えられるか。"
 
   - id: question_clause_probe
+    weight: 0.5
     tone: question
     needs: [material, aspect_q, probe]
     text: "{material}で{aspect_q}。まず{probe}。"
@@ -103,6 +118,7 @@ templates:
     text: "{material}の{aspect}を、{concept_a}のそれと並べてみる。無いものは何か。"
 
   - id: question_constrained
+    weight: 0.25
     tone: question
     needs: [material, constraint, provocation]
     text: "{constraint}{material}を扱うとする。{provocation}。"

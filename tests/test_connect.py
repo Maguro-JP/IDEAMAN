@@ -117,7 +117,7 @@ def test_export_is_what_the_other_engines_read(places, tmp_path):
     # 疑問節の印は落とさない。落とすと「〜を取り除く」に入って日本語が壊れる
     assert any(t.get("kind") == "clause" for t in data["pools"]["aspects"])
     for template in data["templates"]:
-        assert set(template) == {"id", "tone", "needs", "text"}
+        assert set(template) - {"weight"} == {"id", "tone", "needs", "text"}
 
 
 def test_export_to_stdout_is_only_json(places, capsys):
