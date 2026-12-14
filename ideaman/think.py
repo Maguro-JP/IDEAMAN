@@ -7,8 +7,11 @@
 - 1 回の頼みごとは短く、答えの形を決めて頼む（小さいモデルは形が崩れやすい）
 - 答えはアプリが検品する。通らなければ捨てる。全部だめなら型のまま出す
 
-手順（呼ぶのは 案の数 + 2 回まで）: 集める → 種 → 展開（案／根拠／最初の一手）
-→ 検品 → 比べる（番号だけ）→ 直す（1 本だけ）→ 考えた跡を残す。
+手順（呼ぶのは 案の数 + 2 回まで）: 集める → 種 → 展開（主語／対象／案／根拠／
+良くなる点／最初の一手）→ 検品 → 比べる（番号だけ）→ 直す（1 本だけ）→ 考えた跡を残す。
+
+主語・対象（何についての案か）・良くなる点は必須の欄。どれか 1 つでも欠けた
+展開は、検品の前に生成の関門で止める（先へ進ませない）。
 """
 
 from __future__ import annotations
@@ -49,8 +52,11 @@ DEFAULT_DRAFTS = 4
 class Draft:
     seed: IdeaSeed
     sketch: str
+    subject: str = ""
+    about: str = ""
     idea: str = ""
     why: str = ""
+    improvement: str = ""
     first_step: str = ""
     rejected: str = ""
 
@@ -70,6 +76,18 @@ class Thought:
     @property
     def first_step(self) -> str:
         return self.chosen.first_step if self.source == "thought" else ""
+
+    @property
+    def subject(self) -> str:
+        return self.chosen.subject if self.source == "thought" else ""
+
+    @property
+    def about(self) -> str:
+        return self.chosen.about if self.source == "thought" else ""
+
+    @property
+    def improvement(self) -> str:
+        return self.chosen.improvement if self.source == "thought" else ""
 
 
 def brief(
@@ -99,9 +117,12 @@ def _expand_prompt(context: str, sketch: str, material: str | None) -> str:
     about = f"「{material}」についての" if material else ""
     return (
         f"{context}\n\nきっかけ: {sketch}\n\n"
-        f"このきっかけを{about}具体的な案にしてください。次の 3 行だけで答えます。\n"
-        "案: （1 文。何をどう変えるか）\n"
+        f"このきっかけを{about}具体的な案にしてください。次の 6 行だけで答えます。\n"
+        "主語: （何が・誰が。この案の主語を 1 つ）\n"
+        "対象: （何についての案か。材料の名前を含める）\n"
+        "案: （1 文。主語が何をどう変えるか）\n"
         "根拠: （1 文。上の材料か外の話のどれに基づくか）\n"
+        "良くなる点: （1 文。何がどう良くなるか）\n"
         "最初の一手: （1 文。明日 30 分でできること）"
     )
 
@@ -113,6 +134,34 @@ def parse_expansion(reply: str) -> tuple[str, str, str] | None:
 
     idea, why, step = get("案"), get("根拠"), get("最初の一手")
     return (idea, why, step) if idea and why and step else None
+
+
+def read_required(reply: str) -> tuple[str, str, str]:
+    """必須の 3 欄（主語／対象／良くなる点）を答えから読む。欠けた欄は空で返す。"""
+
+    def get(label: str) -> str:
+        m = re.search(rf"{label}\s*[:：]\s*(.+)", reply)
+        return m.group(1).strip().strip("「」『』") if m else ""
+
+    return get("主語"), get("対象"), get("良くなる点")
+
+
+def required_rejection(subject: str, about: str, improvement: str) -> str | None:
+    """生成の関門。必須の欄が欠けていれば、その欄の名前を理由として返す。
+
+    主語・対象（何についての案か）・良くなる点のどれか 1 つでも欠けた案は、
+    検品へも比べる段階へも進ませない。そろえば None。
+    """
+    missing = [
+        name
+        for name, value in (
+            ("主語", subject),
+            ("対象", about),
+            ("良くなる点", improvement),
+        )
+        if not value
+    ]
+    return f"{'・'.join(missing)}が欠けた" if missing else None
 
 
 def _bigrams(text: str) -> set[str]:
@@ -200,7 +249,10 @@ def think(
             d.rejected = "形が崩れた" if reply else "AI が答えなかった"
             continue
         d.idea, d.why, d.first_step = parsed
-        reason = inspect(d.idea, d.why, d.first_step, material, kept)
+        d.subject, d.about, d.improvement = read_required(reply)
+        reason = required_rejection(d.subject, d.about, d.improvement)
+        if reason is None:
+            reason = inspect(d.idea, d.why, d.first_step, material, kept)
         if reason:
             d.rejected = reason
         else:

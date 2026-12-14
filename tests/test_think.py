@@ -25,9 +25,27 @@ class FakeLocal:
         m = re.search(r"「(.+?)」についての", prompt)
         material = m.group(1) if m else "通知"
         return (
+            f"主語: {material}の送り方\n"
+            f"対象: {material}についての案\n"
             f"案: {material}を一日一回の便にまとめ、届く時刻を選べるようにする（{self.n}）\n"
             "根拠: 外の話でまとめて送ると解約が減った\n"
+            "良くなる点: 通知の煩わしさが減り、解約が減る\n"
             f"最初の一手: まず{material}の送信記録を1週間ぶん数える"
+        )
+
+
+class NoSubjectLocal:
+    """必須の欄（主語／対象／良くなる点）を返さない LLM のふり。"""
+
+    def __call__(self, system, prompt):
+        if "番号だけ" in prompt:
+            return "1"
+        if "直した案" in prompt:
+            return "弱いところ: 続かない\n直した案: 通知を一日一回にまとめ、件数を件名に出す。"
+        return (
+            "案: 通知を一日一回の便にまとめ、届く時刻を選べるようにする\n"
+            "根拠: 外の話でまとめて送ると解約が減った\n"
+            "最初の一手: まず通知の送信記録を1週間ぶん数える"
         )
 
 
@@ -76,6 +94,38 @@ def test_inspection_rules_match_the_extension():
         "B",
         "C",
     )
+
+
+def test_ideas_missing_required_fields_stop_at_generation():
+    """主語のない断片は、生成の関門で止まり、考えた案として先へ進まない。"""
+    t = think.think(
+        NoSubjectLocal(), theme="予約", materials=["通知"], findings=FINDINGS, drafts=3, seed=1
+    )
+    assert t.source == "engine"
+    assert all(d.rejected == "主語・対象・良くなる点が欠けた" for d in t.drafts)
+    assert t.subject == "" and t.about == "" and t.improvement == ""
+
+
+def test_ideas_with_all_required_fields_pass_the_gate():
+    """三点のそろった案は関門を通り、主語・対象・良くなる点が案に残る。"""
+    t = think.think(
+        FakeLocal(), theme="予約", materials=["通知"], findings=FINDINGS, drafts=2, seed=3
+    )
+    assert t.source == "thought"
+    assert t.subject == "通知の送り方"
+    assert t.about == "通知についての案"
+    assert t.improvement == "通知の煩わしさが減り、解約が減る"
+
+
+def test_required_gate_names_the_missing_field():
+    assert think.required_rejection("", "通知についての案", "解約が減る") == "主語が欠けた"
+    assert think.required_rejection("通知の送り方", "", "解約が減る") == "対象が欠けた"
+    assert (
+        think.required_rejection("通知の送り方", "通知についての案", "") == "良くなる点が欠けた"
+    )
+    assert think.required_rejection("通知の送り方", "通知についての案", "解約が減る") is None
+    assert think.read_required("主語: A\n対象: B\n良くなる点: C") == ("A", "B", "C")
+    assert think.read_required("案: X だけの答え") == ("", "", "")
 
 
 def test_tools_in_python_get_it_through_embed_and_mcp(tmp_path):
