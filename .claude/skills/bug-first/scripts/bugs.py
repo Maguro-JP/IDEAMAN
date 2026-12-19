@@ -19,6 +19,7 @@
                                                    --evidence は、直っていた・再現しないと決めた根拠を「根拠」の欄に書く
   bugs.py --count [--strict]                       直していない致命的の数。--strict は 1 件でもあれば終了コード 1
   bugs.py --stats [--since YYYY-MM-DD]             日報・週報に写す 1 行（見つけた、直した、残り、致命的を直すまでの時間）
+  bugs.py --settle [--dry-run]                     確認待ちで、直したコミットがデフォルトのブランチに入った件（祖先か、PR のマージ）を修正済みにする
   どれも --root DIR でリポジトリの根を指せる（既定は git の根）
 """
 
@@ -144,6 +145,30 @@ def _clean(s: str) -> str:
     return re.sub(r"\s+", " ", str(s or "")).strip()
 
 
+REFS = 30  # 番号を見に行く、ほかのブランチの数（新しい順。私の推測）
+
+
+def taken(root: Path) -> list:
+    """ほかのブランチの帳簿で、もう使われている番号。同時に作業するほかの AI や人が、まだ main に入れていない節と、
+    同じ番号を取らないため（同じ番号の節が 2 つできると、Issue と帳簿の対応が崩れる）。
+    手元にある参照（前に取ったリモートのブランチと、手元のブランチ）だけを見る。取りに行かない。
+    限界: まだ push されていない、ほかの人や AI の節の番号は見えない。"""
+    def git(*args) -> str:
+        try:
+            r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15)
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        return r.stdout if r.returncode == 0 else ""
+
+    top = git("rev-parse", "--show-toplevel").strip()
+    if not top or os.path.realpath(top) != os.path.realpath(str(root)):
+        return []  # 帳簿の場所が、リポジトリの根ではない（外側のリポジトリのブランチを読まない）
+    nums = []
+    for ref in git("for-each-ref", "--sort=-committerdate", f"--count={REFS}", "--format=%(refname)", "refs/remotes", "refs/heads").split():
+        nums += [int(b["id"][2:]) for b in parse(git("show", f"{ref}:{FILE.as_posix()}"))]
+    return nums
+
+
 def add(root: Path, title: str, severity: str = "", repro: str = "", source: str = "", detail: str = "") -> dict:
     p = root / FILE
     if p.exists():
@@ -151,7 +176,7 @@ def add(root: Path, title: str, severity: str = "", repro: str = "", source: str
     else:
         text = TEMPLATE.read_text(encoding="utf-8") if TEMPLATE.is_file() else "# バグの帳簿\n"
     title = _clean(title)
-    nums = [int(b["id"][2:]) for b in parse(text)]
+    nums = [int(b["id"][2:]) for b in parse(text)] + taken(root)
     b = {"id": f"B-{(max(nums) + 1) if nums else 1:03d}", "title": title,
          "重さ": severity or judge(f"{title} {detail}"), "状態": "未修正", "見つけた日": now(), "知った所": _clean(source), "Issue": "",
          "症状": _clean(detail) or title, "再現の手順": _clean(repro), "直したコミット": "", "修正版": "", "直した日": ""}
@@ -212,6 +237,89 @@ def file_issue(root: Path, bug_id: str) -> str:
     return (r.stdout + r.stderr).strip()
 
 
+def _git(root: Path, *args):
+    try:
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def default_branch(root: Path) -> str:
+    """origin のデフォルトのブランチ。origin/HEAD が無い clone もあるので、取れなければ main。"""
+    r = _git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    if r is not None and r.returncode == 0 and r.stdout.strip().startswith("origin/"):
+        return r.stdout.strip()[len("origin/"):]
+    return "main"
+
+
+def owner_repo(root: Path) -> str:
+    """origin の URL から owner/repo。取れなければ空。"""
+    r = _git(root, "remote", "get-url", "origin")
+    url = r.stdout.strip() if r is not None and r.returncode == 0 else ""
+    m = re.search(r"github\.com[:/]+([^/\s]+)/([^/\s]+?)(?:\.git)?/?$", url)
+    return f"{m.group(1)}/{m.group(2)}" if m else ""
+
+
+def merged_pr(root: Path, sha: str):
+    """そのコミットを含み、デフォルトのブランチにマージされた PR（number と merge_commit_sha の dict）。無ければ None。
+    squash のマージでは、作業のブランチのコミットは main の祖先にならないので、PR から辿る。
+    gh が無い・失敗したときは RuntimeError（無かったのと、確かめられなかったのを分ける）。"""
+    repo = owner_repo(root)
+    if not repo:
+        raise RuntimeError("origin の URL から owner/repo を取れない")
+    try:
+        r = subprocess.run(["gh", "api", f"repos/{repo}/commits/{sha}/pulls"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise RuntimeError(f"gh を動かせない: {str(e)[:80]}") from e
+    if r.returncode != 0:
+        raise RuntimeError(f"gh api が失敗した: {(r.stderr or r.stdout).strip()[:80]}")
+    try:
+        pulls = json.loads(r.stdout)
+    except ValueError as e:
+        raise RuntimeError("gh api の出力を読めない") from e
+    base = default_branch(root)
+    for pr in pulls if isinstance(pulls, list) else []:
+        if pr.get("merged_at") and (pr.get("base") or {}).get("ref") == base:
+            return {"number": pr.get("number"), "merge_commit_sha": pr.get("merge_commit_sha") or ""}
+    return None
+
+
+def settle(root: Path, dry_run: bool = False) -> list:
+    """確認待ちの件のうち、直したコミットがデフォルトのブランチに入った物を修正済みにし、出力の行を返す。
+    PR が main に入っても帳簿は自動では変わらないので、直っている件が直っていないように見え続ける。それを機械で片付ける。"""
+    base = default_branch(root)
+    lines, done, no_commit, not_in, unknown = [], 0, 0, 0, 0
+    waiting = [b for b in load(root) if b["状態"].startswith("確認待ち")]
+    for b in waiting:
+        sha = b["直したコミット"].split()[0] if b["直したコミット"].split() else ""
+        if not sha:
+            no_commit += 1
+            continue
+        r = _git(root, "merge-base", "--is-ancestor", sha, f"origin/{base}")
+        if r is not None and r.returncode == 0:
+            new, how, why = sha, "祖先", f"コミットが {base} に入っている"
+        else:
+            try:
+                pr = merged_pr(root, sha)
+            except RuntimeError as e:
+                unknown += 1
+                lines.append(f"{b['id']}  確かめられない（{e}）")
+                continue
+            if not pr:
+                not_in += 1
+                continue
+            new, how, why = (pr["merge_commit_sha"] or sha)[:7], f"PR #{pr['number']}", f"PR #{pr['number']} が {base} に入った"
+        evidence = f"{b['根拠']}。{why}" if b["根拠"] else why
+        if not dry_run:
+            set_fields(root, b["id"], {"状態": "修正済み", "直したコミット": new, "根拠": evidence})
+        done += 1
+        lines.append(f"{b['id']}  {how}  {new}")
+    kept = len(waiting) - done
+    lines.append(f"確認待ち {len(waiting)} 件: 修正済みにした {done}、残した {kept}（コミットが無い {no_commit}、{base} に入っていない {not_in}、確かめられない {unknown}）"
+                 + ("（--dry-run なので書いていない）" if dry_run else ""))
+    return lines
+
+
 def _when(s: str):
     for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d"):
         try:
@@ -263,6 +371,8 @@ def main() -> int:
     ap.add_argument("--release")
     ap.add_argument("--evidence")
     ap.add_argument("--issue", metavar="番号")
+    ap.add_argument("--settle", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--root")
     a = ap.parse_args()
     root = root_of(a.root)
@@ -277,6 +387,9 @@ def main() -> int:
             said = file_issue(root, b["id"])
             if said:
                 print(said)
+        return 0
+    if a.settle:
+        print("\n".join(settle(root, a.dry_run)))
         return 0
     if a.set:
         issue = ""
