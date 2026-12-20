@@ -29,7 +29,7 @@
 templates:
   # --- 具体策 -------------------------------------------------------
   - id: swap_aspect
-    weight: 0.5
+    weight: 0.2
     tone: proposal
     needs: [material, aspect, operation_v, probe]
     text: "{material}の{aspect}を{operation_v}。まず{probe}。"
@@ -69,13 +69,13 @@ templates:
     text: "{material}から{aspect}を丸ごと取り除く。困る人がいれば、そこが本体。"
 
   - id: exaggerate
-    weight: 0.5
+    weight: 0.2
     tone: proposal
     needs: [material, aspect, operation]
     text: "{material}の{aspect}だけを極端にする。{operation}くらいまで。"
 
   - id: two_materials
-    weight: 0.25
+    weight: 0.1
     tone: proposal
     needs: [material, concept_a, aspect]
     text: "{material}と{concept_a}は、{aspect}だけ見れば同じではないか。"
@@ -88,7 +88,7 @@ templates:
 
   # --- 問い ---------------------------------------------------------
   - id: question_aspect
-    weight: 0.5
+    weight: 0.2
     tone: question
     needs: [material, aspect, provocation]
     text: "{material}の{aspect}について——{provocation}。"
@@ -118,7 +118,7 @@ templates:
     text: "{material}の{aspect}を、{concept_a}のそれと並べてみる。無いものは何か。"
 
   - id: question_constrained
-    weight: 0.25
+    weight: 0.2
     tone: question
     needs: [material, constraint, provocation]
     text: "{constraint}{material}を扱うとする。{provocation}。"

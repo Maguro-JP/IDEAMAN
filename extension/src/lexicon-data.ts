@@ -1665,7 +1665,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "probe"
    ],
    "text": "{material}の{aspect}を{operation_v}。まず{probe}。",
-   "weight": 0.5
+   "weight": 0.2
   },
   {
    "id": "borrow_from",
@@ -1730,7 +1730,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "operation"
    ],
    "text": "{material}の{aspect}だけを極端にする。{operation}くらいまで。",
-   "weight": 0.5
+   "weight": 0.2
   },
   {
    "id": "two_materials",
@@ -1741,7 +1741,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect"
    ],
    "text": "{material}と{concept_a}は、{aspect}だけ見れば同じではないか。",
-   "weight": 0.25
+   "weight": 0.1
   },
   {
    "id": "for_one_person",
@@ -1762,7 +1762,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "provocation"
    ],
    "text": "{material}の{aspect}について——{provocation}。",
-   "weight": 0.5
+   "weight": 0.2
   },
   {
    "id": "question_assumption",
@@ -1813,7 +1813,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "provocation"
    ],
    "text": "{constraint}{material}を扱うとする。{provocation}。",
-   "weight": 0.25
+   "weight": 0.2
   },
   {
    "id": "bare_collision",
