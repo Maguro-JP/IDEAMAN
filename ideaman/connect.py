@@ -190,7 +190,13 @@ def export_lexicon(
         "pools": pools,
         "moods": list(lexicon.moods),
         "templates": [
-            {"id": t.id, "tone": t.tone, "needs": list(t.needs), "text": t.text}
+            {
+                "id": t.id,
+                "tone": t.tone,
+                "needs": list(t.needs),
+                "text": t.text,
+                **({"weight": t.weight} if t.weight != 1.0 else {}),
+            }
             for t in lexicon.templates
             # 持ち帰った話は保管庫ごとのもので、語彙には無い。話を受け取れる相手
             # （`extension/`）にだけ出す。AdaptiveAIStudio の今の作りでは埋められない。

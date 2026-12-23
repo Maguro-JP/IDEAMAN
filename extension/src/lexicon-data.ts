@@ -1664,7 +1664,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "operation_v",
     "probe"
    ],
-   "text": "{material}の{aspect}を{operation_v}。まず{probe}。"
+   "text": "{material}の{aspect}を{operation_v}。まず{probe}。",
+   "weight": 0.2
   },
   {
    "id": "borrow_from",
@@ -1675,7 +1676,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect",
     "probe"
    ],
-   "text": "{concept_a}のやり方を{material}に持ち込む。見るのは{aspect}。まず{probe}。"
+   "text": "{concept_a}のやり方を{material}に持ち込む。見るのは{aspect}。まず{probe}。",
+   "weight": 2
   },
   {
    "id": "mechanism_transfer",
@@ -1684,7 +1686,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "material",
     "mechanism"
    ],
-   "text": "{mechanism_how}（{mechanism}）。{material}の{mechanism_aspect}で同じことをするなら、何が要るか。"
+   "text": "{mechanism_how}（{mechanism}）。{material}の{mechanism_aspect}で同じことをするなら、何が要るか。",
+   "weight": 3
   },
   {
    "id": "news_link",
@@ -1694,7 +1697,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "finding",
     "aspect"
    ],
-   "text": "「{finding}」という話がある。{material}の{aspect}に引き寄せると、何を変えられるか。"
+   "text": "「{finding}」という話がある。{material}の{aspect}に引き寄せると、何を変えられるか。",
+   "weight": 3
   },
   {
    "id": "constrained_rebuild",
@@ -1714,7 +1718,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "material",
     "aspect"
    ],
-   "text": "{material}から{aspect}を丸ごと取り除く。困る人がいれば、そこが本体。"
+   "text": "{material}から{aspect}を丸ごと取り除く。困る人がいれば、そこが本体。",
+   "weight": 2
   },
   {
    "id": "exaggerate",
@@ -1724,7 +1729,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect",
     "operation"
    ],
-   "text": "{material}の{aspect}だけを極端にする。{operation}くらいまで。"
+   "text": "{material}の{aspect}だけを極端にする。{operation}くらいまで。",
+   "weight": 0.2
   },
   {
    "id": "two_materials",
@@ -1734,7 +1740,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "concept_a",
     "aspect"
    ],
-   "text": "{material}と{concept_a}は、{aspect}だけ見れば同じではないか。"
+   "text": "{material}と{concept_a}は、{aspect}だけ見れば同じではないか。",
+   "weight": 0.1
   },
   {
    "id": "for_one_person",
@@ -1743,7 +1750,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "material",
     "aspect"
    ],
-   "text": "いちばんヘビーに使う一人のためだけに{material}を作り直す。まず{aspect}が変わるはず。"
+   "text": "いちばんヘビーに使う一人のためだけに{material}を作り直す。まず{aspect}が変わるはず。",
+   "weight": 2
   },
   {
    "id": "question_aspect",
@@ -1753,7 +1761,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect",
     "provocation"
    ],
-   "text": "{material}の{aspect}について——{provocation}。"
+   "text": "{material}の{aspect}について——{provocation}。",
+   "weight": 0.2
   },
   {
    "id": "question_assumption",
@@ -1771,7 +1780,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "material",
     "aspect_q"
    ],
-   "text": "{material}について、{aspect_q}。いま答えられるか。"
+   "text": "{material}について、{aspect_q}。いま答えられるか。",
+   "weight": 2
   },
   {
    "id": "question_clause_probe",
@@ -1781,7 +1791,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect_q",
     "probe"
    ],
-   "text": "{material}で{aspect_q}。まず{probe}。"
+   "text": "{material}で{aspect_q}。まず{probe}。",
+   "weight": 0.5
   },
   {
    "id": "question_absence",
@@ -1801,7 +1812,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "constraint",
     "provocation"
    ],
-   "text": "{constraint}{material}を扱うとする。{provocation}。"
+   "text": "{constraint}{material}を扱うとする。{provocation}。",
+   "weight": 0.2
   },
   {
    "id": "bare_collision",
