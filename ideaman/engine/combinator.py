@@ -307,7 +307,9 @@ def combine(
         candidates = [t for t in candidates if "finding" not in t.needs] or [
             t for t in lexicon.templates if "finding" not in t.needs
         ]
-    template: Template = rng.choice(candidates)
+    template: Template = rng.choices(
+        candidates, weights=[t.weight for t in candidates], k=1
+    )[0]
 
     usable_pools = {
         SLOT_TO_POOL[slot] for slot in template.needs if slot in SLOT_TO_POOL

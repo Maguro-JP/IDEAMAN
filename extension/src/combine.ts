@@ -90,6 +90,16 @@ function poolFor(lexicon: Lexicon, slot: string): Term[] {
   return shaped.length ? shaped : pool;
 }
 
+function weightedTemplate<T extends { weight?: number }>(rand: () => number, items: readonly T[]): T {
+  const total = items.reduce((a, t) => a + (t.weight ?? 1), 0);
+  let r = rand() * total;
+  for (const t of items) {
+    r -= t.weight ?? 1;
+    if (r < 0) return t;
+  }
+  return items[items.length - 1] as T;
+}
+
 /** 種を 1 つ作る。 */
 export function combine(opts: CombineOptions): Seed {
   const { lexicon } = opts;
@@ -109,7 +119,7 @@ export function combine(opts: CombineOptions): Seed {
   if (candidates.length === 0) {
     candidates = lexicon.templates.filter((t) => !t.needs.includes('material') && !t.needs.includes('finding'));
   }
-  const template = pick(rand, candidates);
+  const template = weightedTemplate(rand, candidates);
   const slots: Record<string, string> = {};
   const terms: Array<[string, string]> = [];
   let novelty = 0.5;

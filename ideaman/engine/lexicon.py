@@ -61,6 +61,8 @@ class Template:
     tone: str
     needs: tuple[str, ...]
     text: str
+    #: 選ぶ重み。出力を型ごとに読んで決める（`templates.yaml` の先頭の注記）。
+    weight: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -180,6 +182,7 @@ def load_lexicon(
             tone=item["tone"],
             needs=tuple(item["needs"]),
             text=item["text"],
+            weight=float(item.get("weight", 1.0)),
         )
         for item in raw_templates["templates"]
     )

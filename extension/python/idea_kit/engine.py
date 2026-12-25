@@ -86,7 +86,7 @@ def combine(materials=(), findings=(), weights=None, seed=None, lex=None) -> dic
     candidates = [t for t in lex["templates"] if fits(t)] or [
         t for t in lex["templates"] if "material" not in t["needs"] and "finding" not in t["needs"]
     ]
-    template = rng.choice(candidates)
+    template = rng.choices(candidates, weights=[t.get("weight", 1.0) for t in candidates], k=1)[0]
     slots: dict[str, str] = {}
     terms: list[tuple[str, str]] = []
     novelty = 0.5
