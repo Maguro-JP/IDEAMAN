@@ -151,6 +151,7 @@ def checks(root: Path, start: str) -> list:
     """そのリポジトリにある検査のコマンド。無い物は書かない（担当が存在しない物を探して止まらないように）。"""
     found = []
     for rel, cmd in ((".claude/skills/code-check/scripts/code_check.py", f"python3 .claude/skills/code-check/scripts/code_check.py --diff {start}"),
+                     (".claude/skills/no-fake/scripts/fake_scan.py", f"python3 .claude/skills/no-fake/scripts/fake_scan.py --diff {start}"),
                      (".claude/skills/secret-leak-check/scripts/scan.py", "python3 .claude/skills/secret-leak-check/scripts/scan.py --diff"),
                      (".claude/skills/content-audit/scripts/audit.py", "python3 .claude/skills/content-audit/scripts/audit.py --diff")):
         if (root / rel).is_file():
@@ -174,7 +175,9 @@ def prompt_for(b: dict, root: Path, base: str = "", now: datetime = None) -> str
     else:
         start, why = "HEAD", "今の HEAD（親の作業の上）から切ります"
     fetch = f"git fetch origin {start.split('/', 1)[1]} && " if start.startswith("origin/") else ""
-    found = checks(root, start)
+    # 検査の基は、切った時点のコミットで渡す。HEAD のままでは、担当がコミットしたあとに動かすと、差分が空になって何も見ない
+    since = (_git(root, "rev-parse", "--short=12", "HEAD") or start) if start == "HEAD" else start
+    found = checks(root, since)
     run = "、".join(f"`{c}`" for c in found) if found else "このリポジトリのテストと lint"
     ledger = root / bugs.FILE
     tool = Path(bugs.__file__).resolve()
@@ -212,6 +215,7 @@ def prompt_for(b: dict, root: Path, base: str = "", now: datetime = None) -> str
          "ついでの整理、名前の変更、関係の無い変更を混ぜません。気づいた別の不具合は直さず、最後の報告に書きます"),
         f"5. 検査します。3 のテストが通ること、テスト一式が通ること、1 の再現の手順で症状が出なくなったことを出力で見ます。そのあと、{run} を通します",
         (f"6. コミットして push します。コミットメッセージの先頭は「FIX {bid}: <何を直したか 1 行>」にし、リポジトリの CLAUDE.md の決まり（public での書き方、末尾の行）に従います。"
+         "コミットメッセージの末尾は Co-Authored-By の行だけにし、セッションの URL の行（Claude-Session:）は書きません（公開のブランチに、セッションの ID を出さないため）。"
          f"{fixes}`git push origin HEAD:refs/heads/{branch}` で push します。force push はしません"),
         (f"7. 帳簿の状態を書き戻します。終わったときに 1 回だけ `python3 {tool} --root {root} --set {bid} --state 確認待ち --commit <コミット>` を動かします。"
          "このパスが無い環境では、書き戻す内容を最後の報告の 1 行目に書きます。再現できなかったときは状態を変えません（すでに直っていたときは、1 の書き方で済んでいます）"),
