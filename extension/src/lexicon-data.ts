@@ -1792,7 +1792,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "probe"
    ],
    "text": "{material}で{aspect_q}。まず{probe}。",
-   "weight": 0.5
+   "weight": 0.1
   },
   {
    "id": "question_absence",

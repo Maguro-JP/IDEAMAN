@@ -107,7 +107,7 @@ templates:
     text: "{material}について、{aspect_q}。いま答えられるか。"
 
   - id: question_clause_probe
-    weight: 0.5
+    weight: 0.1
     tone: question
     needs: [material, aspect_q, probe]
     text: "{material}で{aspect_q}。まず{probe}。"
