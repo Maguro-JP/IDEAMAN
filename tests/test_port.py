@@ -232,3 +232,23 @@ def test_an_idea_without_a_theme_has_nothing_made_up(store):
     for _ in range(10):
         idea = json.loads(call(store, "ideaman_receive_idea")[0])
         assert "theme" not in idea["about"] and "material" not in idea["about"], idea
+
+
+def test_a_wrongly_typed_argument_does_not_take_the_server_down(store):
+    """数のところに並びや辞書を渡されても、落ちずに読める文で返すこと。
+
+    標準入出力の口は 1 つのプロセスなので、ここで例外が抜けるとサーバーごと
+    落ちる（実際に `idea_id: [1]` で sqlite の例外が外まで抜けた）。
+    """
+    for name, arguments in (
+        ("ideaman_follow_chain", {"idea_id": [1]}),
+        ("ideaman_rate_idea", {"idea_id": {"a": 1}, "score": 1}),
+        ("ideaman_browse_ideas", {"query": ["x"], "limit": "many"}),
+        ("ideaman_think_now", {"drafts": "三"}),
+    ):
+        text, is_error = call(store, name, arguments)
+        assert is_error, (name, arguments, text)
+        assert "呼べませんでした" in text or "存在しません" in text, text
+    # そのあとも、ふつうに使える
+    text, is_error = call(store, "ideaman_stock_status")
+    assert not is_error
