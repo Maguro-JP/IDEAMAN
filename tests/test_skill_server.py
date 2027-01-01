@@ -80,9 +80,11 @@ def test_combine_follows_the_collision_rules():
 
 def test_the_shipped_pools_match_the_main_lexicon():
     """配る語彙が本体とずれていないこと（ずれたら `python3 skill/sync_pools.py`）。"""
-    from skill.sync_pools import OUT, build
+    import runpy
 
-    assert json.loads(OUT.read_text(encoding="utf-8")) == build()
+    # skill/ は配る物で、パッケージではない。場所で読む。
+    sync = runpy.run_path(str(ROOT / "skill" / "sync_pools.py"))
+    assert json.loads(sync["OUT"].read_text(encoding="utf-8")) == sync["build"]()
 
 
 def test_combine_rejects_empty_materials_as_a_tool_error():
