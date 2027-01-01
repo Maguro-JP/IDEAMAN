@@ -312,7 +312,8 @@ def test_conventional_commit_prefix_does_not_hide_the_subject(tmp_path):
     root = _git_project(tmp_path, subjects)
     terms = {c.term for c in harvest(root, limit=200, min_files=1)}
 
-    assert {"予約", "締切", "当番", "交代", "帳票", "索引", "階段", "改札", "座席", "給水塔"} <= terms
+    expected = {"予約", "締切", "当番", "交代", "帳票", "索引", "階段", "改札", "座席", "給水塔"}
+    assert expected <= terms
     # 接頭辞とスコープは、その人が考えて書いた語ではない。
     assert not {"fix", "feat", "chore", "refactor", "calendar"} & terms
     assert not {"gadget", "tidy", "山田太郎", "佐藤花子"} & terms
