@@ -170,6 +170,11 @@ def export_lexicon(
     いる。語彙を手で写すと古くなるので、ここから書き出したものを読ませる。
     形は向こうの `IdeaLexicon`（`pools` `moods` `templates`）に合わせてある。
     既定の値（`kind: noun`、空の `how`）は書かない。
+
+    `with_findings` は「いまの決まりを全部知っている相手（`extension/`）」の印。
+    そうでない相手には、語を 1 つずつ差し込むだけで埋まる型と文だけを出す:
+    `plain` の文を持つ型はその文にし、持たない型のうち、持ち帰った話
+    （`finding`）と変え方（`move`）を使うものは外す。
     """
     lexicon = lexicon or default_lexicon()
     pools: dict[str, list[dict[str, Any]]] = {}
@@ -182,6 +187,8 @@ def export_lexicon(
             for key in ("how", "source", "aspect"):
                 if getattr(t, key):
                     row[key] = getattr(t, key)
+            if t.aspects:
+                row["aspects"] = list(t.aspects)
             rows.append(row)
         pools[name] = rows
     return {
@@ -194,12 +201,15 @@ def export_lexicon(
                 "id": t.id,
                 "tone": t.tone,
                 "needs": list(t.needs),
-                "text": t.text,
+                "text": t.text if with_findings else t.plain or t.text,
                 **({"weight": t.weight} if t.weight != 1.0 else {}),
+                **({"aspects": list(t.aspects)} if t.aspects else {}),
             }
             for t in lexicon.templates
             # 持ち帰った話は保管庫ごとのもので、語彙には無い。話を受け取れる相手
             # （`extension/`）にだけ出す。AdaptiveAIStudio の今の作りでは埋められない。
-            if with_findings or "finding" not in t.needs
+            if with_findings
+            or t.plain
+            or not {"finding", "move"} & set(t.needs)
         ],
     }

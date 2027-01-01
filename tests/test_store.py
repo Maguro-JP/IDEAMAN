@@ -55,6 +55,74 @@ def test_ready_comes_out_best_first(store):
     assert store.take_ready() is None
 
 
+def test_one_idea_is_served_only_once_across_connections(tmp_path):
+    """別々の接続から同時に取り出しても、同じ案は一度しか出ない。
+
+    Web・ワーカー・Bot は同じ DB を別の接続で開く。重なるかどうかは
+    タイミングに依るので、空になるまで取り合うのを何度も回す。
+    """
+    import threading
+
+    path = tmp_path / "shared.db"
+    stores = [Store(path) for _ in range(4)]
+    try:
+        for round_no in range(10):
+            stocked = []
+            for seed in range(8):
+                _, idea = _save(stores[0], seed=round_no * 8 + seed)
+                stores[0].set_verdict(idea.id, "chosen", 0.5)
+                stocked.append(idea.id)
+
+            served: list[int] = []
+            errors: list[Exception] = []
+            start = threading.Barrier(len(stores))
+
+            def drain(store, start=start, served=served, errors=errors):
+                try:
+                    start.wait(timeout=10)
+                    while (idea := store.take_ready()) is not None:
+                        served.append(idea.id)
+                except Exception as exc:  # スレッドの中の失敗を親で見るため
+                    errors.append(exc)
+
+            threads = [threading.Thread(target=drain, args=(s,)) for s in stores]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=30)
+
+            assert not errors, errors
+            # 二重に出ていないことと、取り合いで案が落ちていないことの両方。
+            assert sorted(served) == sorted(stocked)
+    finally:
+        for s in stores:
+            s.close()
+
+
+def test_an_idea_taken_by_someone_else_is_not_served_again(store, monkeypatch):
+    """考え終えた直後に別の接続が持っていった案を、もう一度渡さないこと。"""
+    from ideaman import service
+
+    taken = []
+    close = service._close_chain
+
+    def close_then_lose(s, idea_id, **kwargs):
+        closed = close(s, idea_id, **kwargs)
+        if not taken:
+            s.mark_seen(idea_id)
+            taken.append(idea_id)
+            while s.take_ready() is not None:
+                pass
+        return closed
+
+    monkeypatch.setattr(service, "MAX_THINKING_STEPS", 1)
+    monkeypatch.setattr(service, "_close_chain", close_then_lose)
+    for _ in range(20):
+        taken.clear()
+        idea = service.receive_idea(store, use_llm=False)
+        assert idea.id not in taken
+
+
 def _idea_terms(idea_seed):
     """発想を担う語だけ。言い方（probes）は評価で動かさない。"""
     return [

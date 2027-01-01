@@ -4,6 +4,7 @@
  * - 材料（ユーザーの語）を先に決め、以降の抽選から外す（「通知と通知」を出さない）
  * - 概念は何度か引いて、分野タグの遠い組を選ぶ
  * - スロットの文法の形（名詞句・疑問節・動詞句）に合う語だけを入れる
+ * - 側面と、ほかの語は組で決まる（概念・制約が側面を狭め、試し方・変え方は側面に従う）
  * - 材料が無ければ材料の型、仕組みが無ければ仕組みの型、話が無ければ話の型を選ばない
  */
 import { pick, rng } from './random.ts';
@@ -23,12 +24,15 @@ const SLOT_TO_POOL: Record<string, string> = {
   probe: 'probes',
   material: 'materials',
   mechanism: 'mechanisms',
+  move: 'moves',
 };
 
 const SLOT_KINDS: Record<string, string> = { aspect: 'noun', aspect_q: 'clause', operation_v: 'verb' };
 
 /** ここで埋めるスロット（語彙のプールから引かないもの）。 */
 const SPECIAL = new Set(['material', 'finding']);
+
+const ASPECT_SLOTS = ['aspect', 'aspect_q'];
 
 export interface CombineOptions {
   lexicon: Lexicon;
@@ -79,6 +83,12 @@ function farPair(rand: () => number, terms: readonly Term[], weights: Record<str
 
 function without(terms: readonly Term[], avoid: Set<string>): Term[] {
   const kept = terms.filter((t) => !avoid.has(t.term));
+  return kept.length ? kept : [...terms];
+}
+
+/** 側面の候補のどれかに効く語だけに絞る。残らなければ絞らない。 */
+function speaksTo(terms: readonly Term[], allowed: Set<string>): Term[] {
+  const kept = terms.filter((t) => !t.aspects?.length || t.aspects.some((a) => allowed.has(a)));
   return kept.length ? kept : [...terms];
 }
 
@@ -138,29 +148,66 @@ export function combine(opts: CombineOptions): Seed {
   }
   const avoid = new Set(slots.material ? [slots.material] : []);
 
+  // 側面は後で引く。それまでは使ってよい側面の集合を持ち回り、概念や制約が
+  // 選ばれるたびに、その語が効く側面へ狭める。
+  const aspectSlot = template.needs.find((s) => ASPECT_SLOTS.includes(s));
+  let allowed = new Set<string>();
+  if (aspectSlot) {
+    const only = template.aspects ?? [];
+    allowed = new Set(
+      without(poolFor(lexicon, aspectSlot), avoid)
+        .map((t) => t.term)
+        .filter((t) => only.length === 0 || only.includes(t)),
+    );
+  }
+  const narrow = (term: Term): void => {
+    const both = (term.aspects ?? []).filter((a) => allowed.has(a));
+    if (both.length) allowed = new Set(both);
+  };
+
   const conceptSlots = template.needs.filter((s) => SLOT_TO_POOL[s] === 'concepts');
+  const carriesHow = template.text.includes('{concept_how}');
+  let concepts = lexicon.pools.concepts ?? [];
+  if (carriesHow && concepts.some((t) => t.how)) concepts = concepts.filter((t) => t.how);
+  concepts = without(speaksTo(concepts, allowed), avoid);
   if (conceptSlots.length >= 2) {
-    const [a, b] = farPair(rand, without(lexicon.pools.concepts ?? [], avoid), weights);
+    const [a, b] = farPair(rand, concepts, weights);
     slots.concept_a = a.term;
     slots.concept_b = b.term;
     terms.push(['concepts', a.term], ['concepts', b.term]);
     novelty = distance(a, b);
+    narrow(a);
+    if (carriesHow) slots.concept_how = a.how ?? '';
   } else if (conceptSlots.length === 1) {
-    const t = weighted(rand, without(lexicon.pools.concepts ?? [], avoid), weights);
+    const t = weighted(rand, concepts, weights);
     slots[conceptSlots[0] as string] = t.term;
     terms.push(['concepts', t.term]);
+    narrow(t);
+    if (carriesHow) slots.concept_how = t.how ?? '';
   }
 
-  for (const slot of template.needs) {
+  // 側面を狭める語（制約）、側面、側面に従う語（試し方・変え方）の順。
+  const rank = (s: string): number => (s === 'constraint' ? 0 : s === aspectSlot ? 1 : 2);
+  const order = [...template.needs].sort((a, b) => rank(a) - rank(b));
+  for (const slot of order) {
     if (slot in slots || SPECIAL.has(slot)) continue;
-    const pool = without(poolFor(lexicon, slot), avoid);
+    let pool = without(poolFor(lexicon, slot), avoid);
+    if (slot === aspectSlot) {
+      const fits = pool.filter((t) => allowed.has(t.term));
+      if (fits.length) pool = fits;
+    } else if (allowed.size > 0) {
+      pool = speaksTo(pool, allowed);
+    }
     const chosen = weighted(rand, pool, weights);
     slots[slot] = chosen.term;
+    if (slot === aspectSlot) allowed = new Set([chosen.term]);
+    else if (slot === 'constraint') narrow(chosen);
     terms.push([SLOT_TO_POOL[slot] as string, chosen.term]);
     if (slot === 'mechanism') {
       slots.mechanism_how = chosen.how ?? '';
       slots.mechanism_source = chosen.source ?? '';
       slots.mechanism_aspect = chosen.aspect ?? '';
+      allowed = new Set(chosen.aspect ? [chosen.aspect] : []);
     }
   }
 

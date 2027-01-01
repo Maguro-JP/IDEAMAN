@@ -291,3 +291,29 @@ def test_counting_adverbs_are_not_materials(tmp_path):
     assert "配送" in terms
     for adverb in ("一度", "毎回", "全部", "程度"):
         assert adverb not in terms
+
+
+def test_conventional_commit_prefix_does_not_hide_the_subject(tmp_path):
+    """`fix: 予約の締切を直す` は、接頭辞だけを外して残りを読む。
+
+    接頭辞はトレーラー（`Reviewed-by: ...`）と同じ形なので、件名ごと
+    落ちていた。英語だけの件名と本物のトレーラーは、これまでどおり落とす。
+    """
+    subjects = [
+        "fix: 予約の締切を直す",
+        "feat(calendar): 当番の交代を足す",
+        "chore!: 棚卸しの帳票を消す",
+        "refactor(ui)!: 索引の階段を組み替える",
+        "Fix: 改札の混雑を減らす",
+        "add: 座席の配置を足す",
+        "docs: README: 給水塔の手順を書く",
+        "fix: tidy gadget\n\nReviewed-by: 山田太郎\nCo-Authored-By: 佐藤花子 <a@example.com>",
+    ]
+    root = _git_project(tmp_path, subjects)
+    terms = {c.term for c in harvest(root, limit=200, min_files=1)}
+
+    expected = {"予約", "締切", "当番", "交代", "帳票", "索引", "階段", "改札", "座席", "給水塔"}
+    assert expected <= terms
+    # 接頭辞とスコープは、その人が考えて書いた語ではない。
+    assert not {"fix", "feat", "chore", "refactor", "calendar"} & terms
+    assert not {"gadget", "tidy", "山田太郎", "佐藤花子"} & terms

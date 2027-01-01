@@ -4,10 +4,12 @@ export interface Term {
   domains: string[];
   /** aspects でだけ意味を持つ。noun（既定）/ clause（疑問節）/ verb など。 */
   kind?: string;
-  /** mechanisms でだけ使う。何をどうしているかの一文、出典、どの側面の話か。 */
+  /** mechanisms と concepts のやり方の一文。出典と側面は mechanisms だけ。 */
   how?: string;
   source?: string;
   aspect?: string;
+  /** その語が効く側面。空なら、どの側面とも組める。 */
+  aspects?: string[];
 }
 
 export interface Template {
@@ -17,6 +19,8 @@ export interface Template {
   text: string;
   /** 選ぶ重み（省くと 1）。出力を型ごとに読んで決めた値。 */
   weight?: number;
+  /** その型で使ってよい側面。省くと全部。 */
+  aspects?: string[];
 }
 
 export interface Lexicon {

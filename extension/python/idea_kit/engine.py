@@ -12,10 +12,11 @@ SLOT_TO_POOL = {
     "concept_a": "concepts", "concept_b": "concepts", "operation": "operations",
     "operation_v": "operations", "constraint": "constraints", "provocation": "provocations",
     "aspect": "aspects", "aspect_q": "aspects", "probe": "probes", "material": "materials",
-    "mechanism": "mechanisms",
+    "mechanism": "mechanisms", "move": "moves",
 }
 SLOT_KINDS = {"aspect": "noun", "aspect_q": "clause", "operation_v": "verb"}
 SPECIAL = {"material", "finding"}
+ASPECT_SLOTS = ("aspect", "aspect_q")
 
 _LEXICON: dict | None = None
 
@@ -52,6 +53,12 @@ def _far_pair(rng, terms, weights):
 
 def _without(terms, avoid):
     kept = [t for t in terms if t["term"] not in avoid]
+    return kept or list(terms)
+
+
+def _speaks_to(terms, allowed):
+    """側面の候補のどれかに効く語だけに絞る。残らなければ絞らない。"""
+    kept = [t for t in terms if not t.get("aspects") or allowed & set(t["aspects"])]
     return kept or list(terms)
 
 
@@ -102,28 +109,68 @@ def combine(materials=(), findings=(), weights=None, seed=None, lex=None) -> dic
         terms.append(("materials", slots["material"]))
     avoid = {slots["material"]} if "material" in slots else set()
 
+    # 側面は後で引く。それまでは使ってよい側面の集合を持ち回り、概念や制約が
+    # 選ばれるたびに、その語が効く側面へ狭める。
+    aspect_slot = next((s for s in template["needs"] if s in ASPECT_SLOTS), None)
+    allowed: set[str] = set()
+    if aspect_slot:
+        only = template.get("aspects")
+        allowed = {
+            t["term"] for t in _without(_pool_for(lex, aspect_slot), avoid)
+            if not only or t["term"] in only
+        }
+
+    def narrow(term):
+        nonlocal allowed
+        both = allowed & set(term.get("aspects") or ())
+        allowed = both or allowed
+
     concept_slots = [s for s in template["needs"] if SLOT_TO_POOL.get(s) == "concepts"]
-    concepts = _without(lex["pools"].get("concepts", []), avoid)
+    concepts = lex["pools"].get("concepts", [])
+    carries_how = "{concept_how}" in template["text"]
+    if carries_how:
+        concepts = [t for t in concepts if t.get("how")] or concepts
+    concepts = _without(_speaks_to(concepts, allowed), avoid)
     if len(concept_slots) >= 2:
         a, b = _far_pair(rng, concepts, weights)
         slots["concept_a"], slots["concept_b"] = a["term"], b["term"]
         terms += [("concepts", a["term"]), ("concepts", b["term"])]
         novelty = distance(a, b)
+        narrow(a)
+        if carries_how:
+            slots["concept_how"] = a.get("how", "")
     elif concept_slots:
         t = _weighted(rng, concepts, weights)
         slots[concept_slots[0]] = t["term"]
         terms.append(("concepts", t["term"]))
+        narrow(t)
+        if carries_how:
+            slots["concept_how"] = t.get("how", "")
 
-    for slot in template["needs"]:
+    # 側面を狭める語（制約）、側面、側面に従う語（試し方・変え方）の順。
+    order = [s for s in template["needs"] if s == "constraint"]
+    order += [aspect_slot] if aspect_slot else []
+    order += [s for s in template["needs"] if s not in order]
+    for slot in order:
         if slot in slots or slot in SPECIAL:
             continue
-        chosen = _weighted(rng, _without(_pool_for(lex, slot), avoid), weights)
+        pool = _without(_pool_for(lex, slot), avoid)
+        if slot == aspect_slot:
+            pool = [t for t in pool if t["term"] in allowed] or pool
+        elif allowed:
+            pool = _speaks_to(pool, allowed)
+        chosen = _weighted(rng, pool, weights)
         slots[slot] = chosen["term"]
+        if slot == aspect_slot:
+            allowed = {chosen["term"]}
+        elif slot == "constraint":
+            narrow(chosen)
         terms.append((SLOT_TO_POOL[slot], chosen["term"]))
         if slot == "mechanism":
             slots["mechanism_how"] = chosen.get("how", "")
             slots["mechanism_source"] = chosen.get("source", "")
             slots["mechanism_aspect"] = chosen.get("aspect", "")
+            allowed = {chosen["aspect"]} if chosen.get("aspect") else set()
     return {
         "template_id": template["id"], "tone": template["tone"],
         "mood": rng.choice(lex.get("moods") or ["静穏"]), "seed": seed,

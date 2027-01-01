@@ -28,6 +28,9 @@ SLOT_KINDS = {
     "operation_v": "verb",
 }
 
+#: 側面を入れるスロット。1つの型に、どちらか1つだけ。
+ASPECT_SLOTS = ("aspect", "aspect_q")
+
 #: 連鎖が持ち越すべき「主題」のプール。ここにある語は何についての思考かを
 #: 決める。provocations / probes / operations は言い回しと段取りなので、
 #: 引き継ぐと「同じ問いが話題を変えて繰り返される」形になる。
@@ -49,6 +52,7 @@ SLOT_TO_POOL = {
     # 同じプールから引くが、引ける語の形が違う（下の SLOT_KINDS）。
     "aspect_q": "aspects",
     "probe": "probes",
+    "move": "moves",
     # material はプールから引かない。呼び出し側が渡すテーマの材料を使う。
     "material": "materials",
     # 外の世界から採った仕組み。語ではなく一文を運ぶ（`mechanism_how`）。
@@ -168,6 +172,18 @@ def _pool_for_slot(
     if kind is not None:
         pool = tuple(t for t in pool if t.kind == kind) or pool
     return _filter_by_domain(pool, domain)
+
+
+def _speaks_to(terms: tuple[Term, ...], allowed: set[str]) -> tuple[Term, ...]:
+    """側面の候補のどれかに効く語だけに絞る。
+
+    **側面と関係なく引くと、後ろに付いた語が浮く。** 「通知で誰が決めるか。
+    まず一番困っている場面を1つ書き出す」は、文法は正しいのに、試しても
+    問いの答えに近づかない。`aspects` の無い語はどの側面とも組める。
+    1つも残らなければ絞らない（文が作れないより、合わないほうがまし）。
+    """
+    kept = tuple(t for t in terms if not t.aspects or allowed & set(t.aspects))
+    return kept or terms
 
 
 def _without(terms: tuple[Term, ...], avoid: set[str]) -> tuple[Term, ...]:
@@ -350,10 +366,45 @@ def combine(
         used.append(("materials", chosen))
     avoid = {slots["material"]} if "material" in slots else set()
 
+    # 側面は、ほかの語が決まったあとに引く。それまでは「使ってよい側面」の
+    # 集合を持ち回り、概念や制約が選ばれるたびに、その語が効く側面へ狭める。
+    aspect_slot = next((s for s in template.needs if s in ASPECT_SLOTS), None)
+    allowed: set[str] = set()
+    carried_aspect: str | None = None
+    if aspect_slot:
+        allowed = {
+            t.term
+            for t in _without(_pool_for_slot(lexicon, aspect_slot, "aspects"), avoid)
+            if not template.aspects or t.term in template.aspects
+        }
+        # 引き継いだ側面があれば、それを先に決める（連鎖は主題を掘るもの）。
+        kept = take_carried("aspects")
+        if kept in allowed:
+            carried_aspect = kept
+            allowed = {kept}
+
+    def narrow(term: Term | None) -> None:
+        """選んだ語が効く側面へ、候補を狭める。重ならなければそのまま。"""
+        nonlocal allowed
+        if term is not None and term.aspects and allowed & set(term.aspects):
+            allowed &= set(term.aspects)
+
     # concepts は「遠い2語」をまとめて引く必要があるので先に処理する。
     concept_slots = [s for s in template.needs if SLOT_TO_POOL.get(s) == "concepts"]
     if concept_slots:
-        pool = _without(_filter_by_domain(lexicon.pool("concepts"), domain), avoid)
+        concepts = lexicon.pool("concepts")
+        if "{concept_how}" in template.text:
+            # やり方の一文を運ぶ型。一文の無い語では文が埋まらない。
+            concepts = tuple(t for t in concepts if t.how) or concepts
+        concepts = _speaks_to(concepts, allowed)
+        # 引き継いだ概念も、この型で使えるものだけ（語彙から消えた語や、
+        # 決まった側面に効かない語を運ぶと、文が埋まらないか話がずれる）。
+        usable_concepts = {t.term for t in concepts}
+        if "concepts" in carried:
+            carried["concepts"] = [
+                c for c in carried["concepts"] if c in usable_concepts
+            ]
+        pool = _without(_filter_by_domain(concepts, domain), avoid)
         if len(concept_slots) >= 2:
             # 片方だけ引き継ぐと「同じ題材を別の角度から見る」形になる。
             # 両方引き継ぐと元と同じ組になるので、必ず片方は引き直す。
@@ -392,31 +443,53 @@ def combine(
             term = kept or _weighted_choice(rng, pool, weights).term
             slots[concept_slots[0]] = term
             used.append(("concepts", term))
+        lead = next(
+            (t for t in lexicon.pool("concepts") if t.term == slots["concept_a"]), None
+        )
+        narrow(lead)
+        if "{concept_how}" in template.text:
+            slots["concept_how"] = lead.how if lead else ""
 
-    for slot in template.needs:
+    # 側面を狭める語（制約）、側面、側面に従う語（試し方・変え方）の順に引く。
+    order = [s for s in template.needs if s == "constraint"]
+    order += [aspect_slot] if aspect_slot else []
+    order += [s for s in template.needs if s not in order]
+    for slot in order:
         if slot in slots:
             continue
         pool_name = SLOT_TO_POOL.get(slot)
         if pool_name is None:
             raise ValueError(f"未知のスロット {slot!r} (template={template.id})")
-        pool = _without(_pool_for_slot(lexicon, slot, pool_name, domain), avoid)
-        kept = take_carried(pool_name)
-        if kept is not None and kept not in {t.term for t in pool}:
+        whole = _without(_pool_for_slot(lexicon, slot, pool_name), avoid)
+        if slot == aspect_slot:
+            whole = tuple(t for t in whole if t.term in allowed) or whole
+        elif allowed:
+            whole = _speaks_to(whole, allowed)
+        pool = _filter_by_domain(whole, domain)
+        kept = carried_aspect if slot == aspect_slot else take_carried(pool_name)
+        if kept is not None and kept not in {t.term for t in whole}:
             # 引き継いだ語がこのスロットの形に合わない（名詞句のスロットに
-            # 疑問節が来た等）。引き継ぎを諦めて引き直す。
+            # 疑問節が来た等）、または決まった側面に合わない。引き継ぎを
+            # 諦めて引き直す。
             kept = None
         term_text = kept or _weighted_choice(rng, pool, weights).term
+        if slot == aspect_slot:
+            allowed = {term_text}
+        elif slot == "constraint":
+            narrow(next((t for t in whole if t.term == term_text), None))
         slots[slot] = term_text
         used.append((pool_name, term_text))
         if slot == "mechanism":
             # 語（何の）だけでなく、一文（どうしているか）と出典を運ぶ。
             # 出典は文には出さないが、種に残す——刺さったとき辿れるように。
-            chosen_term = next(t for t in pool if t.term == term_text)
+            chosen_term = next(t for t in whole if t.term == term_text)
             slots["mechanism_how"] = chosen_term.how
             slots["mechanism_source"] = chosen_term.source
             # どの側面の話かを名指しする。的を言わない型は読み手に全部の
             # 仕事を投げる（CLAUDE.md「弱い型には側面がない」）。
             slots["mechanism_aspect"] = chosen_term.aspect
+            # 試し方も、その側面に合うものから引く。
+            allowed = {chosen_term.aspect} if chosen_term.aspect else set()
 
     return IdeaSeed(
         template_id=template.id,

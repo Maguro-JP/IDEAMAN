@@ -70,6 +70,7 @@ export function brief(input: ThinkInput, seed: Seed): string {
   const related = (input.findings ?? []).filter((f) => f.material === material || f.title === seed.slots.finding);
   for (const f of related.slice(0, 2)) lines.push(`外の話: ${f.title}${f.summary ? `（${f.summary}）` : ''}`);
   if (seed.slots.mechanism_how) lines.push(`よその仕組み: ${seed.slots.mechanism_how}（${seed.slots.mechanism}）`);
+  else if (seed.slots.concept_how) lines.push(`よその仕組み: ${seed.slots.concept_how}（${seed.slots.concept_a}）`);
   let text = lines.join('\n');
   if (text.length > CONTEXT_CHARS) text = `${text.slice(0, CONTEXT_CHARS)}…`;
   return text;

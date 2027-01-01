@@ -11,7 +11,7 @@ IDEAMAN 本体が手元に無くても、受け取った AI がこの手順に�
 | `SKILL.md` | 手順書。材料の受け取り方、着眼点の出し方 (衝突)、仕上げの形までを、本体のコードに対応する段で書いてある |
 | `skill.yaml` | 技能の目録情報 (名前・説明・分類) |
 | `mcp_server.py` | 手順を配る MCP サーバー。標準ライブラリだけ |
-| `data/pools.json` | 手順で使う語彙プール、文型、側面付きの仕組みの一文。本体の `ideaman/data/` から写したもの |
+| `data/pools.json` | 手順で使う語彙プール、文型、側面付きの仕組みの一文。本体の `ideaman/data/` から `python3 skill/sync_pools.py` で写したもの |
 
 ## 使い方
 

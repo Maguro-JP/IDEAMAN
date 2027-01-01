@@ -74,26 +74,57 @@ def build_bot(store: Store, channel_id: int):
     intents.reactions = True
     bot = commands.Bot(command_prefix="!", intents=intents)
 
+    # 投稿は済んだが、まだ DB に記録できていないもの（配信ID → メッセージ）。
+    # 記録だけ失敗したときに、もう一度投稿しないため。
+    posted: dict[int, object] = {}
+
     @tasks.loop(seconds=POLL_SECONDS)
     async def drain_queue() -> None:
-        """ワーカーが積んだ配信を投稿する。"""
+        """ワーカーが積んだ配信を、1回に1件だけ投稿する。
+
+        落ちているあいだに溜まった分を一度に流さないため。失敗したものは
+        pending のまま残るので、上限までは次の回に送り直される。
+        """
         channel = bot.get_channel(channel_id)
         if channel is None:
             log.warning("チャンネル %s が見つからない", channel_id)
             return
 
         for delivery_id, idea in store.pending_deliveries(CHANNEL):
+            if delivery_id not in posted:
+                try:
+                    # 届いたのに応答だけ失われることがある。同じ nonce なら
+                    # Discord 側が重複を弾き、先に届いたほうを返す。
+                    posted[delivery_id] = await channel.send(
+                        _format(idea), nonce=f"ideaman-{delivery_id}"
+                    )
+                except Exception:
+                    log.exception("投稿に失敗した: idea=%s", idea.id)
+                    try:
+                        store.record_delivery_failure(delivery_id)
+                    except Exception:
+                        # ここで例外を出すと配信のループごと止まる。数え損ねても
+                        # pending のままなので、次の回に送り直される。
+                        log.exception("失敗を記録できなかった: idea=%s", idea.id)
+                    continue
+
+            # ここから先の失敗で送り直すと二度届く。先に記録を済ませる。
+            message = posted[delivery_id]
             try:
-                message = await channel.send(_format(idea))
+                store.mark_delivered(delivery_id, str(message.id))
+            except Exception:
+                log.exception("記録に失敗した。次の回に記録だけやり直す: idea=%s", idea.id)
+                return
+            del posted[delivery_id]
+            log.info("投稿した: idea=%s message=%s", idea.id, message.id)
+            try:
                 # 押しやすいように先に付けておく
                 await message.add_reaction(UP)
                 await message.add_reaction(DOWN)
                 await _attach_chain(store, message, idea)
-                store.mark_delivered(delivery_id, str(message.id))
-                log.info("投稿した: idea=%s message=%s", idea.id, message.id)
             except Exception:
-                log.exception("投稿に失敗した: idea=%s", idea.id)
-                store.mark_delivered(delivery_id, None, failed=True)
+                log.warning("リアクションを付けられなかった: idea=%s", idea.id, exc_info=True)
+            return
 
     @drain_queue.before_loop
     async def _wait_ready() -> None:

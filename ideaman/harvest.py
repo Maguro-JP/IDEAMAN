@@ -78,6 +78,13 @@ GIT_TIMEOUT = 10
 #: 消す前に行う**——先に消すと、コロンの後の空白まで消えて判定が外れる。
 _TRAILER = re.compile(r"^[A-Za-z][A-Za-z-]*:(\s|$)")
 
+#: 件名の接頭辞（`fix:` `feat(scope):` `add!:` など）。トレーラーと同じ形なので、
+#: 形では見分けず、**件名の行にだけ**当てる（型の名前は人によって違うので限らない）。
+_SUBJECT_PREFIX = re.compile(r"^[A-Za-z][A-Za-z-]*(?:\([^()]*\))?!?:\s*")
+
+#: コミットの区切り（`%x1e`）。どの行が件名かを見分けるため。
+_COMMIT_MARK = "\x1e"
+
 #: URL。ドメイン名やパスから語を拾っても意味がない。
 _URL = re.compile(r"https?://\S+")
 
@@ -226,7 +233,7 @@ def _git_log(root: Path) -> list[str]:
                 str(root),
                 "log",
                 f"-n{GIT_LOG_LIMIT}",
-                "--format=%s%n%b",
+                "--format=%x1e%s%n%b",
                 "--no-merges",
             ],
             capture_output=True,
@@ -239,17 +246,23 @@ def _git_log(root: Path) -> list[str]:
     if done.returncode != 0:
         return []
     lines = []
-    for raw in done.stdout.splitlines():
-        # トレーラーかどうかは**元の行**で判断する。URL を先に消すと
-        # `Claude-Session: https://...` が `Claude-Session:` になり、
-        # コロンの後の空白が無くなって判定をすり抜ける（実際すり抜けていて、
-        # claude / session が材料に混ざっていた）。
-        if _TRAILER.match(raw.strip()):
-            continue
-        line = _URL.sub(" ", raw).strip()
-        if not line:
-            continue
-        lines.append(line)
+    for commit in done.stdout.split(_COMMIT_MARK)[1:]:
+        for n, raw in enumerate(commit.splitlines()):
+            raw = raw.strip()
+            # 件名は、接頭辞だけを外して残りの文を読む。日本語の語が残らない
+            # 件名（英語だけのもの）は外さず、下の判定に任せる。
+            subject = _SUBJECT_PREFIX.sub("", raw) if n == 0 else raw
+            if subject != raw and _JA.search(_URL.sub(" ", subject)):
+                raw = subject
+            # トレーラーかどうかは**元の行**で判断する。URL を先に消すと
+            # `Claude-Session: https://...` が `Claude-Session:` になり、
+            # コロンの後の空白が無くなって判定をすり抜ける（実際すり抜けていて、
+            # claude / session が材料に混ざっていた）。
+            elif _TRAILER.match(raw):
+                continue
+            line = _URL.sub(" ", raw).strip()
+            if line:
+                lines.append(line)
     return lines
 
 

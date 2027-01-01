@@ -20,12 +20,15 @@ from __future__ import annotations
 
 import inspect
 import json
+import logging
 import types
 import typing
 from typing import IO, Any
 
 from . import __version__, tools
 from .store import Store
+
+log = logging.getLogger(__name__)
 
 #: 話せる版。相手が求めた版がこの中にあればそれで、無ければ先頭で答える。
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
@@ -116,6 +119,14 @@ def call_tool(
         text = tool.fn(store, **arguments)
     except (TypeError, ValueError) as exc:
         return _text_result(f"{name} を呼べませんでした: {exc}", is_error=True)
+    except Exception as exc:
+        # 型の違う引数（数のところに並びなど）は、道具の中の深い所で別の例外になる。
+        # ここで受けないと、標準入出力のサーバーが丸ごと落ちて、相手は理由も分からない。
+        log.warning("道具 %s が落ちた", name, exc_info=True)
+        return _text_result(
+            f"{name} を呼べませんでした（{type(exc).__name__}）。引数の型を確かめてください。",
+            is_error=True,
+        )
     # 道具は、間違いを `{"error": ...}` の JSON で返す決まり。
     is_error = text.lstrip().startswith('{"error"')
     return _text_result(text, is_error=is_error)

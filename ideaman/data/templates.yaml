@@ -3,7 +3,8 @@
 # 使えるプレースホルダ:
 #   {material}    あなたが登録したテーマの材料（例: 通知, 語彙, 会議）
 #   {concept_a} {concept_b}  汎用の概念（遠くから持ってくる）
-#   {operation} {constraint} {provocation} {aspect} {probe}
+#   {operation} {constraint} {provocation} {aspect} {probe} {move}
+#   {concept_how}            concept_a の「やり方の一文」（needs には書かない）
 #
 # tone:
 #   proposal … 明日試せる具体策。「何をするか」と「まず何から」が要る
@@ -22,6 +23,13 @@
 # 鍵は『全部公開する』こと」——どちらも何を比べているのか言っていないので、
 # 読み手に全部の仕事を投げている。側面を入れると、比較の的が決まる。
 
+# **側面と、ほかの語は組で決まる。** 概念・制約が選ばれると側面の候補が狭まり、
+# 試し方（probe）と変え方（move）は、決まった側面に効くものだけから引く
+# （`lexicon.yaml` の `aspects`）。
+#
+# aspects: その型で使ってよい側面（省くと全部）。
+# plain: 語を 1 つずつ差し込むだけの道具に書き出すときの文（省くと text）。
+#
 # weight: その型を選ぶ重み（省くと 1）。**出力を型ごとに読んで決めた値**（2026-12-14、
 # 10 回 × 40 件を受け取り、型ごとに 5 件ずつ読んだ）。当たりの多い型（仕組み、外の話、
 # 取り除く、一人のため、借りる、問い）を厚く、問いかけや試し方を乱数で後ろに付けるだけの
@@ -34,11 +42,21 @@ templates:
     needs: [material, aspect, operation_v, probe]
     text: "{material}の{aspect}を{operation_v}。まず{probe}。"
 
+  # やり方の中身まで言う。名前だけ（「棚卸しのやり方を持ち込む」）では、
+  # 何をするのかが読み手の宿題になっていた。
   - id: borrow_from
-    weight: 2
+    weight: 3
     tone: proposal
     needs: [material, concept_a, aspect, probe]
-    text: "{concept_a}のやり方を{material}に持ち込む。見るのは{aspect}。まず{probe}。"
+    text: "{concept_a}のやり方を、{material}の{aspect}に持ち込む。{concept_how}。まず{probe}。"
+    plain: "{concept_a}のやり方を{material}に持ち込む。見るのは{aspect}。まず{probe}。"
+
+  # 側面ごとに用意した変え方を当てる。
+  - id: move_aspect
+    weight: 1
+    tone: proposal
+    needs: [material, aspect, move, probe]
+    text: "{material}の{aspect}を変える。{move}。まず{probe}。"
 
   # 外の世界の仕組みを、そのまま持ってくる。borrow_from は「やり方」と
   # 言うだけで中身を読み手に任せていた。こちらは一文を運ぶ。
@@ -46,8 +64,8 @@ templates:
   - id: mechanism_transfer
     weight: 3
     tone: proposal
-    needs: [material, mechanism]
-    text: "{mechanism_how}（{mechanism}）。{material}の{mechanism_aspect}で同じことをするなら、何が要るか。"
+    needs: [material, mechanism, probe]
+    text: "{mechanism_how}（{mechanism}）。{material}の{mechanism_aspect}で同じことをするなら、何が要るか。まず{probe}。"
 
   # 外から持ち帰った話（フィードの見出し）を、それが触れている材料に当てる。
   # 題はよその人の文なので、形を選ばないように引用にして運ぶ。
@@ -59,17 +77,19 @@ templates:
 
   - id: constrained_rebuild
     tone: proposal
-    needs: [material, constraint, aspect, probe]
-    text: "{constraint}{material}を作り直すとしたら、{aspect}はどうなるか。まず{probe}。"
+    needs: [material, constraint, aspect, move]
+    text: "{material}の{aspect}を、{constraint}考え直す。たとえば、{move}。"
+    plain: "{material}の{aspect}を、{constraint}考え直す。"
 
   - id: remove_and_see
     weight: 2
     tone: proposal
     needs: [material, aspect]
+    aspects: [待ち時間, 名前, 例外の扱い, 手数, 入り口, 一番よく使う部分, 一番お金がかかっている部分, 一番遅いところ, 説明が一番長くなる部分, やり直しのきかない部分]
     text: "{material}から{aspect}を丸ごと取り除く。困る人がいれば、そこが本体。"
 
   - id: exaggerate
-    weight: 0.2
+    weight: 0.05
     tone: proposal
     needs: [material, aspect, operation]
     text: "{material}の{aspect}だけを極端にする。{operation}くらいまで。"
@@ -81,33 +101,35 @@ templates:
     text: "{material}と{concept_a}は、{aspect}だけ見れば同じではないか。"
 
   - id: for_one_person
-    weight: 2
+    weight: 1
     tone: proposal
-    needs: [material, aspect]
-    text: "いちばんヘビーに使う一人のためだけに{material}を作り直す。まず{aspect}が変わるはず。"
+    needs: [material, aspect, move]
+    aspects: [順番, 頻度, 入り口, 終わり方, 初期状態, 名前, 単位, 見た目, 手数, 例外の扱い]
+    text: "いちばんよく使う一人のためだけに、{material}の{aspect}を変える。たとえば、{move}。"
+    plain: "いちばんよく使う一人のためだけに、{material}の{aspect}を変える。"
 
   # --- 問い ---------------------------------------------------------
   - id: question_aspect
-    weight: 0.2
+    weight: 0.05
     tone: question
     needs: [material, aspect, provocation]
     text: "{material}の{aspect}について——{provocation}。"
 
   - id: question_assumption
     tone: question
-    needs: [material, aspect]
-    text: "{material}の{aspect}は、なぜ今の形なのか。"
+    needs: [material, aspect, probe]
+    text: "{material}の{aspect}は、なぜ今の形なのか。まず{probe}。"
 
   # 疑問節専用。力関係と経緯を突く問い。名詞句の側面より刺さりやすい
   # 一方、動詞の目的語にはできないのでここに閉じ込める。
   - id: question_clause
-    weight: 2
+    weight: 0.2
     tone: question
     needs: [material, aspect_q]
     text: "{material}について、{aspect_q}。いま答えられるか。"
 
   - id: question_clause_probe
-    weight: 0.5
+    weight: 2
     tone: question
     needs: [material, aspect_q, probe]
     text: "{material}で{aspect_q}。まず{probe}。"
@@ -115,10 +137,11 @@ templates:
   - id: question_absence
     tone: question
     needs: [material, concept_a, aspect]
-    text: "{material}の{aspect}を、{concept_a}のそれと並べてみる。無いものは何か。"
+    text: "{concept_how}（{concept_a}）。{material}の{aspect}に、これに当たるものはあるか。"
+    plain: "{material}の{aspect}を、{concept_a}のそれと並べてみる。無いものは何か。"
 
   - id: question_constrained
-    weight: 0.2
+    weight: 0.05
     tone: question
     needs: [material, constraint, provocation]
     text: "{constraint}{material}を扱うとする。{provocation}。"
@@ -128,7 +151,13 @@ templates:
   - id: bare_collision
     tone: proposal
     needs: [concept_a, concept_b, aspect, probe]
-    text: "{concept_a}のやり方を{concept_b}に持ち込む。見るのは{aspect}。まず{probe}。"
+    text: "{concept_a}のやり方を、{concept_b}の{aspect}に持ち込む。{concept_how}。まず{probe}。"
+    plain: "{concept_a}のやり方を{concept_b}に持ち込む。見るのは{aspect}。まず{probe}。"
+
+  - id: bare_move
+    tone: proposal
+    needs: [concept_a, aspect, move]
+    text: "{concept_a}の{aspect}を変えるとしたら。{move}。"
 
   # フォールバックにも operation を使う型を残す。これが無いと、テーマ未登録の
   # 間だけ operations プールが丸ごと死ぬ（テストが捕まえた）。

@@ -6,6 +6,7 @@
 """
 
 import asyncio
+import sqlite3
 
 import pytest
 
@@ -13,6 +14,7 @@ discord = pytest.importorskip("discord")
 
 from ideaman import service  # noqa: E402
 from ideaman.bots import discord_bot  # noqa: E402
+from ideaman.store import MAX_DELIVERY_ATTEMPTS  # noqa: E402
 
 
 class FakeMessage:
@@ -43,7 +45,7 @@ class FakeChannel:
         self.posted: list[FakeMessage] = []
         self._next_id = 1000
 
-    async def send(self, text: str) -> FakeMessage:
+    async def send(self, text: str, nonce: str | None = None) -> FakeMessage:
         self._next_id += 1
         message = FakeMessage(self._next_id)
         message.text = text
@@ -104,14 +106,14 @@ def test_the_rest_of_the_chain_goes_into_a_thread(store, ready, monkeypatch):
 
 
 def test_a_failed_post_does_not_stop_the_rest(store, ready, monkeypatch):
-    """1件の失敗で残りを止めないこと。失敗は failed として記録する。"""
+    """1件の失敗で残りを止めないこと。失敗した1件は次の回に送り直す。"""
     second = store.take_ready()
     if second is None:
         pytest.skip("2件目の在庫が無い")
     store.queue_delivery(second.id, discord_bot.CHANNEL)
 
     class HalfBrokenChannel(FakeChannel):
-        async def send(self, text: str):
+        async def send(self, text: str, nonce: str | None = None):
             if not self.posted:
                 self.posted.append(FakeMessage(-1))
                 raise RuntimeError("Discord が落ちている")
@@ -125,7 +127,131 @@ def test_a_failed_post_does_not_stop_the_rest(store, ready, monkeypatch):
 
     # 失敗しても例外は外に出ず、2件目は投稿されている
     assert len(channel.posted) == 2
-    assert not store.pending_deliveries(discord_bot.CHANNEL)
+    assert [i.id for _, i in store.pending_deliveries(discord_bot.CHANNEL)] == [ready.id]
+
+
+# --- 送り直し -----------------------------------------------------------
+# 1回の失敗で案を捨てないこと。ただし Bot をうるさくしないため、同じ案を
+# 二度届けず、溜まった分を一度に流さない。
+
+
+class FlakyChannel(FakeChannel):
+    """最初の `failures` 回だけ投稿に失敗する。"""
+
+    def __init__(self, failures: int) -> None:
+        super().__init__()
+        self.failures = failures
+        self.nonces: list[str | None] = []
+
+    async def send(self, text: str, nonce: str | None = None):
+        self.nonces.append(nonce)
+        if len(self.nonces) <= self.failures:
+            raise RuntimeError("Discord が落ちている")
+        return await super().send(text)
+
+
+def _bot_on(store, channel, monkeypatch):
+    bot = discord_bot.build_bot(store, 42)
+    monkeypatch.setattr(bot, "get_channel", lambda _id: channel)
+    return bot
+
+
+def _delivery(store):
+    return store.conn.execute("SELECT * FROM deliveries ORDER BY id").fetchone()
+
+
+@pytest.mark.parametrize("failures", [1, MAX_DELIVERY_ATTEMPTS - 1])
+def test_a_temporary_failure_is_sent_again_once(store, ready, monkeypatch, failures):
+    channel = FlakyChannel(failures)
+    bot = _bot_on(store, channel, monkeypatch)
+    for _ in range(MAX_DELIVERY_ATTEMPTS + 3):
+        asyncio.run(bot.drain_queue.coro())
+
+    assert len(channel.posted) == 1, "届いていないか、二度届いている"
+    found = store.idea_by_external_id(discord_bot.CHANNEL, str(channel.posted[0].id))
+    assert found is not None and found.id == ready.id
+    # 届いたのに応答だけ失われた場合、Discord 側が同じ番号で重複を弾く
+    assert len(set(channel.nonces)) == 1 and channel.nonces[0]
+
+
+def test_it_gives_up_after_the_limit(store, ready, monkeypatch):
+    channel = FlakyChannel(10_000)
+    bot = _bot_on(store, channel, monkeypatch)
+    for _ in range(MAX_DELIVERY_ATTEMPTS + 3):
+        asyncio.run(bot.drain_queue.coro())
+
+    assert len(channel.nonces) == MAX_DELIVERY_ATTEMPTS
+    assert _delivery(store)["state"] == "failed"
+
+
+def test_a_failure_after_posting_does_not_post_again(store, ready, monkeypatch):
+    """投稿は届いていて、リアクションだけ付けられなかった場合。"""
+
+    async def broken(self, emoji):
+        raise RuntimeError("リアクションの権限が無い")
+
+    monkeypatch.setattr(FakeMessage, "add_reaction", broken)
+    channel = FakeChannel()
+    bot = _bot_on(store, channel, monkeypatch)
+    for _ in range(3):
+        asyncio.run(bot.drain_queue.coro())
+
+    assert len(channel.posted) == 1
+    assert _delivery(store)["state"] == "sent"
+    # 人が自分で付けたリアクションは評価として届く
+    assert store.idea_by_external_id(discord_bot.CHANNEL, str(channel.posted[0].id))
+
+
+def test_a_failure_to_record_does_not_post_again(store, ready, monkeypatch):
+    """投稿は届いていて、DB への記録だけ失敗した場合。記録だけやり直す。"""
+    real, calls = store.mark_delivered, []
+
+    def locked_once(*args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:
+            raise sqlite3.OperationalError("database is locked")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(store, "mark_delivered", locked_once)
+    channel = FakeChannel()
+    bot = _bot_on(store, channel, monkeypatch)
+    for _ in range(3):
+        asyncio.run(bot.drain_queue.coro())
+
+    assert len(channel.posted) == 1
+    assert _delivery(store)["external_id"] == str(channel.posted[0].id)
+    assert channel.posted[0].reactions == [discord_bot.UP, discord_bot.DOWN]
+
+
+def test_the_loop_survives_when_even_the_failure_cannot_be_recorded(
+    store, ready, monkeypatch
+):
+    """投稿に失敗し、その記録も失敗した場合。例外が外に出るとループが止まる。"""
+
+    def locked(*args, **kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    channel = FlakyChannel(1)
+    bot = _bot_on(store, channel, monkeypatch)
+    with monkeypatch.context() as broken:
+        broken.setattr(store, "record_delivery_failure", locked)
+        asyncio.run(bot.drain_queue.coro())
+    asyncio.run(bot.drain_queue.coro())
+    assert len(channel.posted) == 1
+
+
+def test_a_backlog_is_not_poured_out_at_once(store, ready, monkeypatch):
+    """落ちているあいだに溜まった分も、1回に1件ずつ出す。"""
+    for _ in range(3):
+        store.queue_delivery(ready.id, discord_bot.CHANNEL)
+    channel = FlakyChannel(4)  # 最初の回は4件とも失敗する
+    bot = _bot_on(store, channel, monkeypatch)
+
+    counts = []
+    for _ in range(6):
+        asyncio.run(bot.drain_queue.coro())
+        counts.append(len(channel.posted))
+    assert counts == [0, 1, 2, 3, 4, 4]
 
 
 def test_a_missing_channel_is_survived(store, ready, monkeypatch):

@@ -254,6 +254,11 @@ def _row_to_idea(row: sqlite3.Row) -> Idea:
     )
 
 
+#: 1件の配信を何回まで試すか。Bot は 30 秒ごとに拾うので、約5分ねばる。
+#: 短いと少しの停止で案を失い、長いと届かない相手に投げ続ける。
+MAX_DELIVERY_ATTEMPTS = 10
+
+
 class Store:
     """アイデアの保管庫。
 
@@ -335,6 +340,8 @@ class Store:
                 ("mood", "TEXT NOT NULL DEFAULT ''"),
             ],
             "findings": [("summary", "TEXT")],
+            # 投稿に失敗した回数。上限まで送り直すため。
+            "deliveries": [("attempts", "INTEGER NOT NULL DEFAULT 0")],
         }
         for table, columns in additions.items():
             existing = {
@@ -342,8 +349,15 @@ class Store:
                 for row in self.conn.execute(f"PRAGMA table_info({table})").fetchall()
             }
             for name, decl in columns:
-                if name not in existing:
+                if name in existing:
+                    continue
+                try:
                     self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+                except sqlite3.OperationalError as exc:
+                    # Web・ワーカー・Bot が同時に開くと、見てから足すまでの間に
+                    # 別の側が足し終えていることがある。足りていればよい。
+                    if "duplicate column name" not in str(exc):
+                        raise
 
         # 言い方の部分は評価で動かさないことにしたが、**それまでに育った
         # 重みは残ったままになる**。もう二度と動かないので、放っておくと
@@ -952,36 +966,47 @@ class Store:
         古い在庫は**消さない**。全テーマを休ませれば、また出てくる。
         該当が無ければ None を返し、呼び出し側がその場で考える。
         """
-        clause = "state = 'unseen' AND verdict = 'chosen'"
-        params: tuple = ()
-        if domain is not None:
-            clause += " AND domain = ?"
-            params = (domain,)
-        if self.themes(active_only=True):
-            clause += " AND theme_id IN (SELECT id FROM themes WHERE active = 1)"
-        rows = self.conn.execute(
-            f"SELECT * FROM ideas WHERE {clause} "
-            f"ORDER BY pick_score DESC, id LIMIT {SERVE_LOOKAHEAD}",
-            params,
-        ).fetchall()
-        if not rows:
-            return None
-        # 直前に出したのと同じ型は、ほかに出せるものがあるうちは避ける。
-        # 選定は連鎖ごとに型の重なりを見ているが、**在庫から出す順**は
-        # スコアしか見ていなかったので、同じ型が隣り合うことがあった。
-        last = self.conn.execute(
-            "SELECT template_id FROM ideas WHERE state = 'seen' "
-            "ORDER BY seen_at DESC, id DESC LIMIT 1"
-        ).fetchone()
-        avoid = last["template_id"] if last else None
-        row = next((r for r in rows if r["template_id"] != avoid), rows[0])
+        themed = bool(self.themes(active_only=True))
+        while True:
+            rows = self.conn.execute(
+                "SELECT * FROM ideas WHERE state = 'unseen' AND verdict = 'chosen' "
+                "AND (:domain IS NULL OR domain = :domain) "
+                "AND (NOT :themed OR theme_id IN (SELECT id FROM themes WHERE active = 1)) "
+                "ORDER BY pick_score DESC, id LIMIT :limit",
+                {"domain": domain, "themed": themed, "limit": SERVE_LOOKAHEAD},
+            ).fetchall()
+            if not rows:
+                return None
+            # 直前に出したのと同じ型は、ほかに出せるものがあるうちは避ける。
+            # 選定は連鎖ごとに型の重なりを見ているが、**在庫から出す順**は
+            # スコアしか見ていなかったので、同じ型が隣り合うことがあった。
+            last = self.conn.execute(
+                "SELECT template_id FROM ideas WHERE state = 'seen' "
+                "ORDER BY seen_at DESC, id DESC LIMIT 1"
+            ).fetchone()
+            avoid = last["template_id"] if last else None
+            row = next((r for r in rows if r["template_id"] != avoid), rows[0])
 
-        self.conn.execute(
-            "UPDATE ideas SET state = 'seen', seen_at = ? WHERE id = ?",
-            (_now(), row["id"]),
+            # 選んでから印を付けるまでの間に、別の接続（Web・ワーカー・Bot）が
+            # 同じ案を取っていることがある。まだ在庫のままのときだけ印を付け、
+            # 取れなかったら選び直す。
+            cur = self.conn.execute(
+                "UPDATE ideas SET state = 'seen', seen_at = ? "
+                "WHERE id = ? AND state = 'unseen' AND verdict = 'chosen'",
+                (_now(), row["id"]),
+            )
+            self.conn.commit()
+            if cur.rowcount:
+                return self.get(row["id"])
+
+    def claim(self, idea_id: int) -> Idea | None:
+        """まだ誰にも渡していない案だけを、渡したことにして返す。先を越されたら None。"""
+        cur = self.conn.execute(
+            "UPDATE ideas SET state = 'seen', seen_at = ? WHERE id = ? AND state = 'unseen'",
+            (_now(), idea_id),
         )
         self.conn.commit()
-        return self.get(row["id"])
+        return self.get(idea_id) if cur.rowcount else None
 
     def mark_seen(self, idea_id: int) -> Idea:
         self.conn.execute(
@@ -1180,6 +1205,16 @@ class Store:
         self.conn.execute(
             "UPDATE deliveries SET state = ?, external_id = ?, sent_at = ? WHERE id = ?",
             ("failed" if failed else "sent", external_id, _now(), delivery_id),
+        )
+        self.conn.commit()
+
+    def record_delivery_failure(self, delivery_id: int) -> None:
+        """投稿の失敗を1回数える。上限までは pending のまま残し、次の回に送り直す。"""
+        self.conn.execute(
+            "UPDATE deliveries SET attempts = attempts + 1, "
+            "state = CASE WHEN attempts + 1 >= ? THEN 'failed' ELSE state END "
+            "WHERE id = ? AND state = 'pending'",
+            (MAX_DELIVERY_ATTEMPTS, delivery_id),
         )
         self.conn.commit()
 

@@ -25,6 +25,8 @@ POOL_NAMES = (
     # 具体性を担う2つ。どの側面をいじるか、まず何で試すか。
     "aspects",
     "probes",
+    # 側面ごとの「変え方」。側面が決まってから、それに合うものだけを引く。
+    "moves",
 )
 
 
@@ -51,6 +53,10 @@ class Term:
     source: str = ""
     #: その仕組みが、どの側面の話か。読んで付けた判定（形では決められない）。
     aspect: str = ""
+    #: この語が**どの側面に効くか**。空なら、どの側面とも組める。
+    #: 概念と制約は、選ばれると側面の候補をここに絞る。試し方と変え方は、
+    #: 決まった側面をここに含むものだけが引かれる。
+    aspects: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -63,6 +69,12 @@ class Template:
     text: str
     #: 選ぶ重み。出力を型ごとに読んで決める（`templates.yaml` の先頭の注記）。
     weight: float = 1.0
+    #: この型で使ってよい側面。空なら全部。「待ち時間を丸ごと取り除く」は
+    #: 読めるが「単位を丸ごと取り除く」は意味を成さない、という型のため。
+    aspects: tuple[str, ...] = ()
+    #: 語を 1 つずつ差し込むだけの道具に渡す文（`connect.export_lexicon`）。
+    #: 空なら `text` をそのまま渡す。
+    plain: str = ""
 
 
 @dataclass(frozen=True)
@@ -156,6 +168,8 @@ def _load_terms(raw: list[dict]) -> tuple[Term, ...]:
             term=item["term"],
             domains=tuple(item.get("domains") or ()),
             kind=item.get("kind", "noun"),
+            how=str(item.get("how") or "").strip().rstrip("。"),
+            aspects=tuple(item.get("aspects") or ()),
         )
         for item in raw
     )
@@ -183,6 +197,8 @@ def load_lexicon(
             needs=tuple(item["needs"]),
             text=item["text"],
             weight=float(item.get("weight", 1.0)),
+            aspects=tuple(item.get("aspects") or ()),
+            plain=item.get("plain", ""),
         )
         for item in raw_templates["templates"]
     )
