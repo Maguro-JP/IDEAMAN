@@ -279,8 +279,8 @@ def _check_exposure() -> list[Finding]:
 def _check_delivery(store: Store) -> list[Finding]:
     """配信が溜まりすぎていないか。
 
-    Bot が止まっているのに配信が積み上がっていると、復帰した瞬間に全部
-    流れる。かつてワーカーが毎 tick 積んでいたときの症状なので、再発を
+    Bot が止まっているのに配信が積み上がっていると、復帰したあとに古い案が
+    30 秒に 1 件ずつ流れ続ける。かつてワーカーが毎 tick 積んでいたときの症状なので、再発を
     ここでも見張る。
     """
     pending = store.conn.execute(
@@ -292,7 +292,7 @@ def _check_delivery(store: Store) -> list[Finding]:
                 "warn",
                 f"配信待ちが {pending} 件あります",
                 "Bot が動いていない可能性があります。このまま Bot を起動すると、"
-                "溜まっていた分がまとめて流れます。",
+                "溜まっていた分が 30 秒に 1 件ずつ流れます。",
                 "ideaman.bots.discord_bot を起動する / 溜まった分を消す",
             )
         ]

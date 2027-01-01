@@ -311,8 +311,8 @@ def receive_idea(
 
     for _ in range(MAX_THINKING_STEPS):
         fresh = generate_idea(store, domain=domain, use_llm=use_llm)
-        if fresh.verdict == "chosen":
-            return store.mark_seen(fresh.id)
+        if fresh.verdict == "chosen" and (mine := store.claim(fresh.id)):
+            return mine
         ready = store.take_ready(domain=domain)
         if ready is not None:
             return ready
@@ -334,8 +334,9 @@ def receive_idea(
         return ready
 
     # 判定はしたが誰も選ばれなかった。それでも判定済みのものを返す
-    # （選ばれなかった＝ kept。捨ててはいないので読める）。
-    return store.mark_seen(fresh.id)
+    # （選ばれなかった＝ kept。捨ててはいないので読める）。その間に別の接続が
+    # 持っていっていたら、同じ案を二度渡さずに考え直す。
+    return store.claim(fresh.id) or receive_idea(store, domain=domain, use_llm=use_llm)
 
 
 def think_idea(

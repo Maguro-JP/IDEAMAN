@@ -138,6 +138,29 @@ def test_queue_notifier_round_trip(store):
     assert store.idea_by_external_id("discord", "message-42").id == idea.id
 
 
+def test_delivery_failures_survive_an_old_database(tmp_path):
+    """失敗の回数の列が無い DB を開いても、上限まで送り直して終わる。"""
+    from ideaman import service
+    from ideaman.store import MAX_DELIVERY_ATTEMPTS, Store
+
+    path = tmp_path / "old.db"
+    store = Store(path)
+    idea = service.generate_idea(store, use_llm=False)
+    delivery_id = store.queue_delivery(idea.id, "discord")
+    store.conn.execute("ALTER TABLE deliveries DROP COLUMN attempts")
+    store.conn.commit()
+    store.close()
+
+    store = Store(path)
+    try:
+        for _ in range(MAX_DELIVERY_ATTEMPTS):
+            assert [d for d, _ in store.pending_deliveries("discord")] == [delivery_id]
+            store.record_delivery_failure(delivery_id)
+        assert store.pending_deliveries("discord") == []
+    finally:
+        store.close()
+
+
 def test_failed_delivery_is_recorded_and_not_retried_forever(store):
     from ideaman import service
 
