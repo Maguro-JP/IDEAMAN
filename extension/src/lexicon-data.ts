@@ -11,6 +11,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "communication",
      "analog"
+    ],
+    "how": "言いたいことを溜めて、一通にまとめてから送る",
+    "aspects": [
+     "頻度",
+     "単位",
+     "待ち時間"
     ]
    },
    {
@@ -18,6 +24,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "space",
      "information"
+    ],
+    "how": "目的に要らないものを消してから、縮めて描く",
+    "aspects": [
+     "見た目",
+     "手数",
+     "説明が一番長くなる部分"
     ]
    },
    {
@@ -25,20 +37,39 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "physical",
      "rule"
+    ],
+    "how": "使った量を、決まった日に現地のメーターで確かめる",
+    "aspects": [
+     "頻度",
+     "記録の残り方",
+     "誰も見ていない部分"
     ]
    },
    {
-    "term": "待ち時間",
+    "term": "砂時計",
     "domains": [
      "time",
      "ux"
+    ],
+    "how": "残りを数字ではなく、減っていく量で見せる",
+    "aspects": [
+     "待ち時間",
+     "見た目",
+     "終わり方"
     ]
    },
    {
-    "term": "忘却",
+    "term": "衣替え",
     "domains": [
      "memory",
-     "mind"
+     "daily"
+    ],
+    "how": "当分使わないものを奥へしまい、いま使うものを手前に出す",
+    "aspects": [
+     "誰も使っていない部分",
+     "一番よく使う部分",
+     "順番",
+     "初期状態"
     ]
    },
    {
@@ -46,6 +77,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "daily",
      "space"
+    ],
+    "how": "よく使う道具ほど、手を伸ばすだけで届く所に置く",
+    "aspects": [
+     "一番よく使う部分",
+     "手数",
+     "順番"
     ]
    },
    {
@@ -53,6 +90,13 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "city",
      "system"
+    ],
+    "how": "全員の切符を機械でさっと確かめ、通れない人だけを止めて窓口へ回す",
+    "aspects": [
+     "例外の扱い",
+     "入り口",
+     "境界",
+     "一番遅いところ"
     ]
    },
    {
@@ -60,6 +104,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "social",
      "information"
+    ],
+    "how": "読んだ人が印を付けて、次の人へ手で渡す",
+    "aspects": [
+     "終わり方",
+     "記録の残り方",
+     "順番"
     ]
    },
    {
@@ -67,13 +117,25 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "knowledge",
      "space"
+    ],
+    "how": "貸すときに返す日を決め、延ばしたい人には申し出てもらう",
+    "aspects": [
+     "終わり方",
+     "例外の扱い",
+     "記録の残り方"
     ]
    },
    {
-    "term": "名前",
+    "term": "名札",
     "domains": [
      "identity",
      "language"
+    ],
+    "how": "覚えてもらうのをやめて、見える所に書いて付ける",
+    "aspects": [
+     "名前",
+     "入り口",
+     "説明が一番長くなる部分"
     ]
    },
    {
@@ -81,6 +143,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "city",
      "system"
+    ],
+    "how": "来た順だけを守り、理由や事情は聞かない",
+    "aspects": [
+     "順番",
+     "例外の扱い",
+     "待ち時間"
     ]
    },
    {
@@ -88,6 +156,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "rule",
      "space"
+    ],
+    "how": "入れる数を先に決め、一人出るまで次を入れない",
+    "aspects": [
+     "境界",
+     "入り口",
+     "待ち時間"
     ]
    },
    {
@@ -95,6 +169,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "time",
      "daily"
+    ],
+    "how": "作った時点で終わりの日を刷り、過ぎたものから下げる",
+    "aspects": [
+     "終わり方",
+     "初期状態",
+     "誰も使っていない部分"
     ]
    },
    {
@@ -102,13 +182,25 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "social",
      "information"
+    ],
+    "how": "一人を一行にして、同じ項目を同じ順で並べる",
+    "aspects": [
+     "単位",
+     "記録の残り方",
+     "見た目"
     ]
    },
    {
-    "term": "迷子",
+    "term": "迷子札",
     "domains": [
      "space",
      "emotion"
+    ],
+    "how": "はぐれる前提で、連絡先を本人に持たせておく",
+    "aspects": [
+     "失敗したときの挙動",
+     "初期状態",
+     "例外の扱い"
     ]
    },
    {
@@ -116,6 +208,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "information",
      "structure"
+    ],
+    "how": "中身を読ませる前に、どこに何があるかだけを見せる",
+    "aspects": [
+     "入り口",
+     "説明が一番長くなる部分",
+     "見た目"
     ]
    },
    {
@@ -123,6 +221,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "language",
      "memory"
+    ],
+    "how": "話した順ではなく、決まったことと次にやる人だけを残す",
+    "aspects": [
+     "記録の残り方",
+     "終わり方",
+     "順番"
     ]
    },
    {
@@ -130,13 +234,25 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "memory",
      "structure"
+    ],
+    "how": "やめた所に目印を挟み、次はそこから始める",
+    "aspects": [
+     "終わり方",
+     "入り口",
+     "初期状態"
     ]
    },
    {
-    "term": "通知",
+    "term": "火災報知器",
     "domains": [
-     "ux",
+     "system",
      "communication"
+    ],
+    "how": "ふだんは黙り、危ない値を超えたときだけ全員に鳴らす",
+    "aspects": [
+     "頻度",
+     "境界",
+     "例外の扱い"
     ]
    },
    {
@@ -144,6 +260,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "space",
      "time"
+    ],
+    "how": "待つ人に、座る場所とすることを用意しておく",
+    "aspects": [
+     "待ち時間",
+     "一番遅いところ",
+     "見た目"
     ]
    },
    {
@@ -151,6 +273,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "language",
      "culture"
+    ],
+    "how": "土地ごとの言い方を直さず、その土地ではそのまま通す",
+    "aspects": [
+     "名前",
+     "例外の扱い",
+     "境界"
     ]
    },
    {
@@ -158,6 +286,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "daily",
      "structure"
+    ],
+    "how": "種類ごとに仕切り、開けるまで中身を見せない",
+    "aspects": [
+     "見た目",
+     "境界",
+     "説明が一番長くなる部分"
     ]
    },
    {
@@ -165,6 +299,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "time",
      "structure"
+    ],
+    "how": "来た人に合わせず、決めた時刻に出る",
+    "aspects": [
+     "頻度",
+     "待ち時間",
+     "順番"
     ]
    },
    {
@@ -172,6 +312,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "language",
      "space"
+    ],
+    "how": "間違える人が多い、ちょうどその場所に一言だけ書く",
+    "aspects": [
+     "説明が一番長くなる部分",
+     "失敗したときの挙動",
+     "見た目"
     ]
    },
    {
@@ -179,6 +325,13 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "daily",
      "culture"
+    ],
+    "how": "組み合わせを先に決めておき、番号一つで頼めるようにする",
+    "aspects": [
+     "手数",
+     "初期状態",
+     "単位",
+     "入り口"
     ]
    },
    {
@@ -186,6 +339,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "learning",
      "physical"
+    ],
+    "how": "慣れるまで付けておき、乗れるようになったら外す",
+    "aspects": [
+     "初期状態",
+     "手数",
+     "失敗したときの挙動"
     ]
    },
    {
@@ -193,6 +352,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "city",
      "space"
+    ],
+    "how": "同時に通さず、向きごとに交代で流す",
+    "aspects": [
+     "順番",
+     "境界",
+     "一番遅いところ"
     ]
    },
    {
@@ -200,6 +365,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "social",
      "emotion"
+    ],
+    "how": "知らせる相手の順を決めておき、用件は決まり文句で短く伝える",
+    "aspects": [
+     "順番",
+     "説明が一番長くなる部分",
+     "手数"
     ]
    },
    {
@@ -208,6 +379,12 @@ export const DEFAULT_LEXICON: Lexicon = {
      "nature",
      "time",
      "information"
+    ],
+    "how": "変えられない潮の満ち引きを先に調べ、自分の出る時間を合わせる",
+    "aspects": [
+     "待ち時間",
+     "頻度",
+     "一番遅いところ"
     ]
    },
    {
@@ -215,6 +392,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "rule",
      "space"
+    ],
+    "how": "使う人が来る前から、空けたまま押さえておく",
+    "aspects": [
+     "初期状態",
+     "例外の扱い",
+     "境界"
     ]
    },
    {
@@ -222,6 +405,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "time",
      "information"
+    ],
+    "how": "外れる前提で、当たる見込みを割合で添えて出す",
+    "aspects": [
+     "失敗したときの挙動",
+     "見た目",
+     "待ち時間"
     ]
    },
    {
@@ -229,6 +418,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "communication",
      "social"
+    ],
+    "how": "中身には答えず、聞いていることだけをすぐ返す",
+    "aspects": [
+     "待ち時間",
+     "頻度",
+     "失敗したときの挙動"
     ]
    },
    {
@@ -236,6 +431,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "city",
      "memory"
+    ],
+    "how": "乗る人を数え、代わりのバスを用意してから止める",
+    "aspects": [
+     "誰も使っていない部分",
+     "終わり方",
+     "一番お金がかかっている部分"
     ]
    },
    {
@@ -243,6 +444,13 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "time",
      "food"
+    ],
+    "how": "客が来る前に、手間のかかる所だけ済ませておく",
+    "aspects": [
+     "一番遅いところ",
+     "待ち時間",
+     "順番",
+     "一番よく使う部分"
     ]
    },
    {
@@ -250,20 +458,38 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "knowledge",
      "structure"
+    ],
+    "how": "本文の順番とは別に、言葉から引ける入り口を作る",
+    "aspects": [
+     "入り口",
+     "名前",
+     "記録の残り方"
     ]
    },
    {
-    "term": "停電",
+    "term": "非常電源",
     "domains": [
      "system",
      "emotion"
+    ],
+    "how": "全部は守らず、止まると困るものだけにつなぐ",
+    "aspects": [
+     "失敗したときの挙動",
+     "やり直しのきかない部分",
+     "一番お金がかかっている部分"
     ]
    },
    {
-    "term": "遠回り",
+    "term": "迂回路",
     "domains": [
      "space",
      "play"
+    ],
+    "how": "直している間だけ別の道を通し、終わったら元へ戻す",
+    "aspects": [
+     "失敗したときの挙動",
+     "例外の扱い",
+     "一番遅いところ"
     ]
    },
    {
@@ -271,6 +497,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "social",
      "learning"
+    ],
+    "how": "隣で見せてから、失敗しても困らない仕事だけを任せる",
+    "aspects": [
+     "やり直しのきかない部分",
+     "初期状態",
+     "順番"
     ]
    },
    {
@@ -278,6 +510,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "learning",
      "social"
+    ],
+    "how": "本物の現場に立たせ、責任は付き添いの人が持つ",
+    "aspects": [
+     "失敗したときの挙動",
+     "やり直しのきかない部分",
+     "入り口"
     ]
    },
    {
@@ -285,6 +523,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "social",
      "economy"
+    ],
+    "how": "要るときだけ手元に置き、使い終えたら持ち主へ返す",
+    "aspects": [
+     "一番お金がかかっている部分",
+     "終わり方",
+     "誰も使っていない部分"
     ]
    },
    {
@@ -292,6 +536,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "time",
      "ux"
+    ],
+    "how": "中身は変えず、知っている所だけを速く通り過ぎる",
+    "aspects": [
+     "手数",
+     "一番遅いところ",
+     "一番よく使う部分"
     ]
    },
    {
@@ -299,6 +549,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "nature",
      "rule"
+    ],
+    "how": "伸ばす枝を決め、残りは元気でも切る",
+    "aspects": [
+     "誰も使っていない部分",
+     "一番お金がかかっている部分",
+     "手数"
     ]
    },
    {
@@ -306,6 +562,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "trust",
      "physical"
+    ],
+    "how": "本人がいなくても、信じた相手なら一人で開けられるようにする",
+    "aspects": [
+     "入り口",
+     "例外の扱い",
+     "境界"
     ]
    },
    {
@@ -313,6 +575,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "city",
      "system"
+    ],
+    "how": "空いている時間に汲み上げておき、混む時間は落とすだけにする",
+    "aspects": [
+     "一番遅いところ",
+     "待ち時間",
+     "一番お金がかかっている部分"
     ]
    },
    {
@@ -321,6 +589,12 @@ export const DEFAULT_LEXICON: Lexicon = {
      "social",
      "rule",
      "time"
+    ],
+    "how": "向き不向きを問わず、全員へ順番に回す",
+    "aspects": [
+     "順番",
+     "頻度",
+     "誰も見ていない部分"
     ]
    },
    {
@@ -328,6 +602,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "economy",
      "structure"
+    ],
+    "how": "割り切れない分をどちらが持つか、先に決めておく",
+    "aspects": [
+     "例外の扱い",
+     "単位",
+     "境界"
     ]
    },
    {
@@ -335,6 +615,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "rule",
      "learning"
+    ],
+    "how": "考えずに済むように、次の一手だけを順に書く",
+    "aspects": [
+     "説明が一番長くなる部分",
+     "順番",
+     "手数"
     ]
    },
    {
@@ -342,6 +628,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "culture",
      "memory"
+    ],
+    "how": "意味が分からなくても、節目のたびに全員で同じものを繰り返す",
+    "aspects": [
+     "頻度",
+     "入り口",
+     "終わり方"
     ]
    },
    {
@@ -349,6 +641,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "nature",
      "time"
+    ],
+    "how": "条件だけ整えたら、手を出さずに時間に任せる",
+    "aspects": [
+     "待ち時間",
+     "手数",
+     "初期状態"
     ]
    },
    {
@@ -356,6 +654,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "system",
      "space"
+    ],
+    "how": "ふだん使わない出口を、いつでも見える所に光らせておく",
+    "aspects": [
+     "失敗したときの挙動",
+     "終わり方",
+     "誰も使っていない部分"
     ]
    },
    {
@@ -363,6 +667,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "time",
      "structure"
+    ],
+    "how": "終わりを待たずに、半分まで来たことを知らせる",
+    "aspects": [
+     "終わり方",
+     "単位",
+     "待ち時間"
     ]
    },
    {
@@ -370,6 +680,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "social",
      "daily"
+    ],
+    "how": "毎回聞かずに、いつものものを黙って出す",
+    "aspects": [
+     "手数",
+     "一番よく使う部分",
+     "初期状態"
     ]
    },
    {
@@ -377,6 +693,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "information",
      "language"
+    ],
+    "how": "一番言いたいことを、先を読まない人にも分かる一行で出す",
+    "aspects": [
+     "説明が一番長くなる部分",
+     "見た目",
+     "順番"
     ]
    },
    {
@@ -384,6 +706,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "physical",
      "identity"
+    ],
+    "how": "預かった物と同じ番号の札を渡し、札と引き換えに返す",
+    "aspects": [
+     "記録の残り方",
+     "境界",
+     "入り口"
     ]
    },
    {
@@ -391,6 +719,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "system",
      "social"
+    ],
+    "how": "並ばせずに番号だけ渡し、呼ぶまで好きに過ごしてもらう",
+    "aspects": [
+     "待ち時間",
+     "順番",
+     "入り口"
     ]
    },
    {
@@ -398,6 +732,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "creation",
      "structure"
+    ],
+    "how": "人に見せない場所で、間違えたまま最後まで書く",
+    "aspects": [
+     "やり直しのきかない部分",
+     "初期状態",
+     "失敗したときの挙動"
     ]
    },
    {
@@ -405,6 +745,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "city",
      "memory"
+    ],
+    "how": "使わなくなっても、ときどき窓を開けて風を通す",
+    "aspects": [
+     "誰も使っていない部分",
+     "誰も見ていない部分",
+     "頻度"
     ]
    },
    {
@@ -412,6 +758,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "trust",
      "communication"
+    ],
+    "how": "書面を作らず、破ったら信用を失うことだけで守らせる",
+    "aspects": [
+     "手数",
+     "記録の残り方",
+     "境界"
     ]
    },
    {
@@ -419,6 +771,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "time",
      "daily"
+    ],
+    "how": "朝の自分を当てにせず、起きる時刻を前の晩のうちに決めて鳴らす",
+    "aspects": [
+     "初期状態",
+     "頻度",
+     "失敗したときの挙動"
     ]
    },
    {
@@ -426,6 +784,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "social",
      "space"
+    ],
+    "how": "知らない人どうしで、使う場所と時間の線だけ引いて分ける",
+    "aspects": [
+     "境界",
+     "一番お金がかかっている部分",
+     "単位"
     ]
    },
    {
@@ -433,6 +797,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "language",
      "rule"
+    ],
+    "how": "書いた本人ではない人が、決まった記号で直しを入れる",
+    "aspects": [
+     "誰も見ていない部分",
+     "やり直しのきかない部分",
+     "記録の残り方"
     ]
    },
    {
@@ -440,6 +810,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "space",
      "emotion"
+    ],
+    "how": "全部を一度箱に入れ、開けなかった箱は手放す",
+    "aspects": [
+     "誰も使っていない部分",
+     "初期状態",
+     "一番お金がかかっている部分"
     ]
    },
    {
@@ -447,13 +823,25 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "daily",
      "structure"
+    ],
+    "how": "一食ごとに悩まず、一週間分をまとめて決める",
+    "aspects": [
+     "単位",
+     "頻度",
+     "手数"
     ]
    },
    {
-    "term": "匿名",
+    "term": "覆面調査",
     "domains": [
      "identity",
      "trust"
+    ],
+    "how": "客のふりをして、いつもどおりの扱いを受けて確かめる",
+    "aspects": [
+     "誰も見ていない部分",
+     "一番よく使う部分",
+     "入り口"
     ]
    },
    {
@@ -461,6 +849,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "economy",
      "time"
+    ],
+    "how": "帳簿を信じずに現物を数え、ずれた分だけを直す",
+    "aspects": [
+     "記録の残り方",
+     "誰も見ていない部分",
+     "例外の扱い"
     ]
    },
    {
@@ -468,6 +862,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "economy",
      "memory"
+    ],
+    "how": "傷を隠さず先に書き、その分だけ安くする",
+    "aspects": [
+     "見た目",
+     "説明が一番長くなる部分",
+     "一番お金がかかっている部分"
     ]
    },
    {
@@ -475,6 +875,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "social",
      "space"
+    ],
+    "how": "場所と時刻だけを決め、そこまでの道は任せる",
+    "aspects": [
+     "手数",
+     "境界",
+     "終わり方"
     ]
    },
    {
@@ -482,6 +888,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "physical",
      "rule"
+    ],
+    "how": "事情を聞く前に、全員を同じ一つの数字で見る",
+    "aspects": [
+     "入り口",
+     "単位",
+     "境界"
     ]
    },
    {
@@ -489,6 +901,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "language",
      "social"
+    ],
+    "how": "同じ用件でも、相手との距離で言い方だけを変える",
+    "aspects": [
+     "名前",
+     "見た目",
+     "例外の扱い"
     ]
    }
   ],
@@ -713,15 +1131,26 @@ export const DEFAULT_LEXICON: Lexicon = {
   ],
   "constraints": [
    {
-    "term": "十秒以内で",
+    "term": "十秒以内で終わる形で",
     "domains": [
      "time"
+    ],
+    "aspects": [
+     "手数",
+     "入り口",
+     "順番",
+     "説明が一番長くなる部分"
     ]
    },
    {
-    "term": "一人きりで",
+    "term": "一人きりで回す前提で",
     "domains": [
      "social"
+    ],
+    "aspects": [
+     "手数",
+     "失敗したときの挙動",
+     "誰も見ていない部分"
     ]
    },
    {
@@ -729,12 +1158,22 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "sound",
      "sense"
+    ],
+    "aspects": [
+     "入り口",
+     "名前",
+     "説明が一番長くなる部分"
     ]
    },
    {
     "term": "予算ゼロで",
     "domains": [
      "economy"
+    ],
+    "aspects": [
+     "一番お金がかかっている部分",
+     "誰も使っていない部分",
+     "一番よく使う部分"
     ]
    },
    {
@@ -742,26 +1181,46 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "analog",
      "physical"
+    ],
+    "aspects": [
+     "記録の残り方",
+     "見た目",
+     "例外の扱い"
     ]
    },
    {
     "term": "文字を使わずに",
     "domains": [
      "language"
+    ],
+    "aspects": [
+     "見た目",
+     "説明が一番長くなる部分",
+     "失敗したときの挙動"
     ]
    },
    {
-    "term": "一日一回だけ",
+    "term": "一日一回しか使えない形で",
     "domains": [
      "time",
      "rule"
+    ],
+    "aspects": [
+     "頻度",
+     "待ち時間",
+     "単位"
     ]
    },
    {
-    "term": "見知らぬ人と",
+    "term": "見知らぬ人と一緒に使う前提で",
     "domains": [
      "social",
      "trust"
+    ],
+    "aspects": [
+     "境界",
+     "入り口",
+     "やり直しのきかない部分"
     ]
    },
    {
@@ -769,12 +1228,22 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "ux",
      "learning"
+    ],
+    "aspects": [
+     "入り口",
+     "初期状態",
+     "失敗したときの挙動"
     ]
    },
    {
     "term": "三つの部品だけで",
     "domains": [
      "structure"
+    ],
+    "aspects": [
+     "一番よく使う部分",
+     "境界",
+     "例外の扱い"
     ]
    },
    {
@@ -782,19 +1251,34 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "rule",
      "time"
+    ],
+    "aspects": [
+     "やり直しのきかない部分",
+     "失敗したときの挙動",
+     "順番"
     ]
    },
    {
-    "term": "誰にも見られずに",
+    "term": "誰にも見られない形で",
     "domains": [
      "trust",
      "identity"
+    ],
+    "aspects": [
+     "記録の残り方",
+     "入り口",
+     "失敗したときの挙動"
     ]
    },
    {
     "term": "十年続く前提で",
     "domains": [
      "time"
+    ],
+    "aspects": [
+     "名前",
+     "記録の残り方",
+     "一番お金がかかっている部分"
     ]
    },
    {
@@ -802,6 +1286,11 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "learning",
      "language"
+    ],
+    "aspects": [
+     "名前",
+     "見た目",
+     "失敗したときの挙動"
     ]
    },
    {
@@ -809,6 +1298,11 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "economy",
      "emotion"
+    ],
+    "aspects": [
+     "終わり方",
+     "記録の残り方",
+     "誰も使っていない部分"
     ]
    },
    {
@@ -816,6 +1310,11 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "time",
      "physical"
+    ],
+    "aspects": [
+     "手数",
+     "順番",
+     "待ち時間"
     ]
    },
    {
@@ -823,6 +1322,12 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "rule",
      "nature"
+    ],
+    "aspects": [
+     "失敗したときの挙動",
+     "手数",
+     "例外の扱い",
+     "頻度"
     ]
    },
    {
@@ -830,12 +1335,22 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "physical",
      "economy"
+    ],
+    "aspects": [
+     "頻度",
+     "一番遅いところ",
+     "手数"
     ]
    },
    {
     "term": "いつでも後戻りできる形で",
     "domains": [
      "rule"
+    ],
+    "aspects": [
+     "やり直しのきかない部分",
+     "初期状態",
+     "終わり方"
     ]
    },
    {
@@ -843,13 +1358,25 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "social",
      "learning"
+    ],
+    "aspects": [
+     "記録の残り方",
+     "名前",
+     "説明が一番長くなる部分",
+     "例外の扱い"
     ]
    },
    {
-    "term": "半分の手間で",
+    "term": "半分の手間で済む形で",
     "domains": [
      "economy",
      "ux"
+    ],
+    "aspects": [
+     "手数",
+     "頻度",
+     "一番よく使う部分",
+     "一番遅いところ"
     ]
    },
    {
@@ -857,6 +1384,11 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "rule",
      "trust"
+    ],
+    "aspects": [
+     "失敗したときの挙動",
+     "境界",
+     "やり直しのきかない部分"
     ]
    }
   ],
@@ -1133,63 +1665,860 @@ export const DEFAULT_LEXICON: Lexicon = {
   ],
   "probes": [
    {
-    "term": "紙に1枚だけ書いてみる",
-    "domains": [
-     "analog"
-    ]
-   },
-   {
-    "term": "既存のものを1つ選んで作り替える",
-    "domains": [
-     "creation"
-    ]
-   },
-   {
-    "term": "1日だけその運用にしてみる",
-    "domains": [
-     "time"
-    ]
-   },
-   {
-    "term": "一番小さい例で手を動かす",
-    "domains": [
-     "creation"
-    ]
-   },
-   {
-    "term": "誰か1人に見せて反応を見る",
-    "domains": [
-     "social"
-    ]
-   },
-   {
-    "term": "逆の状態を作って比べる",
-    "domains": [
-     "structure"
-    ]
-   },
-   {
-    "term": "5件だけ手で作ってみる",
-    "domains": [
-     "creation"
-    ]
-   },
-   {
-    "term": "今あるログを見返す",
+    "term": "直近の1日ぶんを手で数えてみる",
     "domains": [
      "information"
+    ],
+    "aspects": [
+     "頻度",
+     "単位",
+     "手数"
     ]
    },
    {
-    "term": "15分だけ試して捨てる",
+    "term": "使っている人の横で、5分だけ黙って見る",
+    "domains": [
+     "social"
+    ],
+    "aspects": [
+     "入り口",
+     "手数",
+     "一番よく使う部分",
+     "見た目"
+    ]
+   },
+   {
+    "term": "初めての人に試してもらい、最初に迷った所を書き留める",
+    "domains": [
+     "social",
+     "learning"
+    ],
+    "aspects": [
+     "入り口",
+     "初期状態",
+     "説明が一番長くなる部分",
+     "名前",
+     "見た目"
+    ]
+   },
+   {
+    "term": "直近の10件を並べて、当てはまらないものに印を付ける",
+    "domains": [
+     "information",
+     "rule"
+    ],
+    "aspects": [
+     "例外の扱い",
+     "境界",
+     "単位"
+    ]
+   },
+   {
+    "term": "直近の失敗を3件選び、そのとき何が見えていたかを書き出す",
+    "domains": [
+     "memory",
+     "rule"
+    ],
+    "aspects": [
+     "失敗したときの挙動",
+     "やり直しのきかない部分",
+     "例外の扱い"
+    ]
+   },
+   {
+    "term": "わざと1回失敗させて、何が起きるかを見る",
+    "domains": [
+     "play"
+    ],
+    "aspects": [
+     "失敗したときの挙動"
+    ]
+   },
+   {
+    "term": "本番ではない偽物を1つ用意して、最後まで通してみる",
+    "domains": [
+     "creation"
+    ],
+    "aspects": [
+     "やり直しのきかない部分",
+     "終わり方",
+     "順番"
+    ]
+   },
+   {
+    "term": "始まりから終わりまでを、区切りごとに1回だけ時計で計る",
     "domains": [
      "time"
+    ],
+    "aspects": [
+     "待ち時間",
+     "一番遅いところ"
     ]
    },
    {
-    "term": "一番困っている場面を1つ書き出す",
+    "term": "始まりから終わりまでの手を、紙に1行ずつ書き出す",
     "domains": [
-     "mind"
+     "analog",
+     "structure"
+    ],
+    "aspects": [
+     "手数",
+     "順番",
+     "終わり方"
+    ]
+   },
+   {
+    "term": "先月払った額を、多い順に3つ並べる",
+    "domains": [
+     "economy"
+    ],
+    "aspects": [
+     "一番お金がかかっている部分"
+    ]
+   },
+   {
+    "term": "請求書を1枚開いて、説明できない項目に印を付ける",
+    "domains": [
+     "economy",
+     "information"
+    ],
+    "aspects": [
+     "一番お金がかかっている部分"
+    ]
+   },
+   {
+    "term": "それが無い1日を過ごして、困った回数を数える",
+    "domains": [
+     "time"
+    ],
+    "aspects": [
+     "誰も使っていない部分",
+     "一番お金がかかっている部分",
+     "一番よく使う部分"
+    ]
+   },
+   {
+    "term": "最後に触った人と日付を調べる",
+    "domains": [
+     "information",
+     "memory"
+    ],
+    "aspects": [
+     "誰も見ていない部分",
+     "誰も使っていない部分",
+     "記録の残り方"
+    ]
+   },
+   {
+    "term": "半年前の記録を1つ開いて、いま読んで分かるか試す",
+    "domains": [
+     "memory"
+    ],
+    "aspects": [
+     "記録の残り方",
+     "名前"
+    ]
+   },
+   {
+    "term": "どちらとも言えないものを3つ挙げて、どちら側かを決めてみる",
+    "domains": [
+     "structure"
+    ],
+    "aspects": [
+     "境界",
+     "例外の扱い"
+    ]
+   },
+   {
+    "term": "1枚だけ絵に描いて、説明なしで誰かに見せる",
+    "domains": [
+     "analog",
+     "art"
+    ],
+    "aspects": [
+     "見た目",
+     "説明が一番長くなる部分",
+     "入り口"
+    ]
+   },
+   {
+    "term": "口で1回説明して、言い直した所に印を付ける",
+    "domains": [
+     "language"
+    ],
+    "aspects": [
+     "説明が一番長くなる部分",
+     "名前"
+    ]
+   },
+   {
+    "term": "終わった直後の10分に何をしているか、1回だけ追いかける",
+    "domains": [
+     "time",
+     "ux"
+    ],
+    "aspects": [
+     "終わり方",
+     "記録の残り方"
+    ]
+   },
+   {
+    "term": "一番使っている人に、消えたら困るものを1つだけ聞く",
+    "domains": [
+     "social"
+    ],
+    "aspects": [
+     "一番よく使う部分"
+    ]
+   },
+   {
+    "term": "何も手を加えず、最初のままで1日使ってみる",
+    "domains": [
+     "ux"
+    ],
+    "aspects": [
+     "初期状態"
+    ]
+   },
+   {
+    "term": "誰も見ていない所を、15分だけ端から見て回る",
+    "domains": [
+     "time"
+    ],
+    "aspects": [
+     "誰も見ていない部分",
+     "誰も使っていない部分"
+    ]
+   },
+   {
+    "term": "取り消したくなった場面を3つ思い出して書く",
+    "domains": [
+     "memory"
+    ],
+    "aspects": [
+     "やり直しのきかない部分"
+    ]
+   },
+   {
+    "term": "一番長く待った所と、その間に何をしていたかを、1人に聞く",
+    "domains": [
+     "social"
+    ],
+    "aspects": [
+     "待ち時間",
+     "一番遅いところ"
+    ]
+   },
+   {
+    "term": "1か月に1回しか起きないことを3つ書き出す",
+    "domains": [
+     "rule"
+    ],
+    "aspects": [
+     "例外の扱い",
+     "頻度",
+     "誰も見ていない部分"
+    ]
+   },
+   {
+    "term": "逆の順番で1回だけやってみる",
+    "domains": [
+     "play",
+     "structure"
+    ],
+    "aspects": [
+     "順番"
+    ]
+   },
+   {
+    "term": "直近の3件で、最後に決めた人の名前を書き出す",
+    "domains": [
+     "social"
+    ],
+    "aspects": [
+     "誰が決めるか"
+    ]
+   },
+   {
+    "term": "決めた人に、迷った案を1つだけ聞く",
+    "domains": [
+     "social"
+    ],
+    "aspects": [
+     "誰が決めるか",
+     "何を諦めて今の形になったか"
+    ]
+   },
+   {
+    "term": "明日止めたら最初に文句を言う人を、1人名指しする",
+    "domains": [
+     "social"
+    ],
+    "aspects": [
+     "誰が得をしているか"
+    ]
+   },
+   {
+    "term": "黙って手間をかぶっている人を1人探して、話を聞く",
+    "domains": [
+     "social"
+    ],
+    "aspects": [
+     "誰が損をしているか",
+     "なぜ二度手間になっているか"
+    ]
+   },
+   {
+    "term": "お金と手間が誰から誰へ動くか、矢印で1枚に描く",
+    "domains": [
+     "economy",
+     "analog"
+    ],
+    "aspects": [
+     "誰が得をしているか",
+     "誰が損をしているか"
+    ]
+   },
+   {
+    "term": "うまくいかなかった直近の5件を並べて、同じ所に印を付ける",
+    "domains": [
+     "information"
+    ],
+    "aspects": [
+     "何が一番よく壊れるか"
+    ]
+   },
+   {
+    "term": "壊れたときに最初に気づく人に、最近の3件を聞く",
+    "domains": [
+     "social"
+    ],
+    "aspects": [
+     "何が一番よく壊れるか"
+    ]
+   },
+   {
+    "term": "今日1日、何にかかった時間かを15分ごとに書き留める",
+    "domains": [
+     "time"
+    ],
+    "aspects": [
+     "何が一番時間を食っているか"
+    ]
+   },
+   {
+    "term": "一番長く待った1件を選び、止まっていた場所を地図のように描く",
+    "domains": [
+     "analog"
+    ],
+    "aspects": [
+     "何が一番時間を食っているか"
+    ]
+   },
+   {
+    "term": "同じことを2回やっている所を、1つだけ見つける",
+    "domains": [
+     "information"
+    ],
+    "aspects": [
+     "なぜ二度手間になっているか"
+    ]
+   },
+   {
+    "term": "前の形が分かるものを1つ見つけて、いまは無いものを書き出す",
+    "domains": [
+     "memory"
+    ],
+    "aspects": [
+     "何を諦めて今の形になったか"
+    ]
+   }
+  ],
+  "moves": [
+   {
+    "term": "最後にやっていることを、最初に持ってくる",
+    "domains": [
+     "structure"
+    ],
+    "aspects": [
+     "順番"
+    ]
+   },
+   {
+    "term": "一番嫌がられる所を先頭に置く",
+    "domains": [
+     "emotion"
+    ],
+    "aspects": [
+     "順番"
+    ]
+   },
+   {
+    "term": "毎回をやめて、変わったときだけにする",
+    "domains": [
+     "time"
+    ],
+    "aspects": [
+     "頻度"
+    ]
+   },
+   {
+    "term": "何度もやるのをやめて、一日に一度だけにまとめる",
+    "domains": [
+     "time"
+    ],
+    "aspects": [
+     "頻度"
+    ]
+   },
+   {
+    "term": "入り口を一つだけ残して、ほかを塞ぐ",
+    "domains": [
+     "ux"
+    ],
+    "aspects": [
+     "入り口"
+    ]
+   },
+   {
+    "term": "何も用意しなくても、とりあえず始められるようにする",
+    "domains": [
+     "ux"
+    ],
+    "aspects": [
+     "入り口"
+    ]
+   },
+   {
+    "term": "何もしなければ、勝手に終わるようにする",
+    "domains": [
+     "rule"
+    ],
+    "aspects": [
+     "終わり方"
+    ]
+   },
+   {
+    "term": "終わったかどうかを、使った本人に決めてもらう",
+    "domains": [
+     "social"
+    ],
+    "aspects": [
+     "終わり方"
+    ]
+   },
+   {
+    "term": "待たせる長さを、始める前に見せる",
+    "domains": [
+     "ux"
+    ],
+    "aspects": [
+     "待ち時間"
+    ]
+   },
+   {
+    "term": "待たせている間に、次の用事を先に済ませてもらう",
+    "domains": [
+     "time"
+    ],
+    "aspects": [
+     "待ち時間"
+    ]
+   },
+   {
+    "term": "空っぽではなく、埋まった見本から始める",
+    "domains": [
+     "creation"
+    ],
+    "aspects": [
+     "初期状態"
+    ]
+   },
+   {
+    "term": "いつも、前回の終わりから始める",
+    "domains": [
+     "memory"
+    ],
+    "aspects": [
+     "初期状態"
+    ]
+   },
+   {
+    "term": "止めずに、途中まででも渡す",
+    "domains": [
+     "rule"
+    ],
+    "aspects": [
+     "失敗したときの挙動"
+    ]
+   },
+   {
+    "term": "黙って直さず、何をどう直せばよいかを本人に見せる",
+    "domains": [
+     "communication"
+    ],
+    "aspects": [
+     "失敗したときの挙動"
+    ]
+   },
+   {
+    "term": "作った側の呼び名を捨て、使う人が口にした言葉に替える",
+    "domains": [
+     "language"
+    ],
+    "aspects": [
+     "名前"
+    ]
+   },
+   {
+    "term": "名前を付けるのをやめて、番号と日付だけにする",
+    "domains": [
+     "structure"
+    ],
+    "aspects": [
+     "名前"
+    ]
+   },
+   {
+    "term": "一件ずつをやめて、一日ぶんを一つと数える",
+    "domains": [
+     "time"
+    ],
+    "aspects": [
+     "単位"
+    ]
+   },
+   {
+    "term": "半分に割った大きさで、一つだけ出す",
+    "domains": [
+     "structure"
+    ],
+    "aspects": [
+     "単位"
+    ]
+   },
+   {
+    "term": "文字を全部消して、形と位置だけで分かるようにする",
+    "domains": [
+     "art"
+    ],
+    "aspects": [
+     "見た目"
+    ]
+   },
+   {
+    "term": "一度に見せるものを一つだけにする",
+    "domains": [
+     "ux"
+    ],
+    "aspects": [
+     "見た目"
+    ]
+   },
+   {
+    "term": "確かめる手順を全部外し、あとから戻せるようにする",
+    "domains": [
+     "rule"
+    ],
+    "aspects": [
+     "手数"
+    ]
+   },
+   {
+    "term": "いつも同じ答えの所は、もう聞かない",
+    "domains": [
+     "ux"
+    ],
+    "aspects": [
+     "手数"
+    ]
+   },
+   {
+    "term": "結果ではなく、迷った所だけを残す",
+    "domains": [
+     "memory"
+    ],
+    "aspects": [
+     "記録の残り方"
+    ]
+   },
+   {
+    "term": "ためずに、次に使う人へその場で渡す",
+    "domains": [
+     "social"
+    ],
+    "aspects": [
+     "記録の残り方"
+    ]
+   },
+   {
+    "term": "例外を断るのをやめて、別の口で受ける",
+    "domains": [
+     "rule"
+    ],
+    "aspects": [
+     "例外の扱い"
+    ]
+   },
+   {
+    "term": "例外のほうを標準にして、標準をその一種にする",
+    "domains": [
+     "structure"
+    ],
+    "aspects": [
+     "例外の扱い"
+    ]
+   },
+   {
+    "term": "中と外の線を、一歩だけ外側に引き直す",
+    "domains": [
+     "space"
+    ],
+    "aspects": [
+     "境界"
+    ]
+   },
+   {
+    "term": "線を引くのをやめて、混ざったまま通す",
+    "domains": [
+     "space"
+    ],
+    "aspects": [
+     "境界"
+    ]
+   },
+   {
+    "term": "そこだけを切り出して、単体で使えるようにする",
+    "domains": [
+     "structure"
+    ],
+    "aspects": [
+     "一番よく使う部分"
+    ]
+   },
+   {
+    "term": "そこから飾りを全部外す",
+    "domains": [
+     "art"
+    ],
+    "aspects": [
+     "一番よく使う部分"
+    ]
+   },
+   {
+    "term": "見る人を一人だけ決めて、週に一度見てもらう",
+    "domains": [
+     "social"
+    ],
+    "aspects": [
+     "誰も見ていない部分"
+    ]
+   },
+   {
+    "term": "一番目立つ所に出してしまう",
+    "domains": [
+     "ux"
+    ],
+    "aspects": [
+     "誰も見ていない部分"
+    ]
+   },
+   {
+    "term": "一週間だけ止めて、誰が困るかを見る",
+    "domains": [
+     "economy"
+    ],
+    "aspects": [
+     "一番お金がかかっている部分"
+    ]
+   },
+   {
+    "term": "使った人に、かかった額をその場で見せる",
+    "domains": [
+     "economy"
+    ],
+    "aspects": [
+     "一番お金がかかっている部分"
+    ]
+   },
+   {
+    "term": "速くするのを諦めて、先に始めておく",
+    "domains": [
+     "time"
+    ],
+    "aspects": [
+     "一番遅いところ"
+    ]
+   },
+   {
+    "term": "そこを通らない道を一本だけ作る",
+    "domains": [
+     "space"
+    ],
+    "aspects": [
+     "一番遅いところ"
+    ]
+   },
+   {
+    "term": "実行の前に、取り消せる間を10分だけ置く",
+    "domains": [
+     "time"
+    ],
+    "aspects": [
+     "やり直しのきかない部分"
+    ]
+   },
+   {
+    "term": "本番の前に、同じことを偽物で一度やってもらう",
+    "domains": [
+     "play"
+    ],
+    "aspects": [
+     "やり直しのきかない部分"
+    ]
+   },
+   {
+    "term": "説明を消して、間違えた人にだけ出す",
+    "domains": [
+     "ux"
+    ],
+    "aspects": [
+     "説明が一番長くなる部分"
+    ]
+   },
+   {
+    "term": "説明の代わりに、やってみせた見本を一つ置く",
+    "domains": [
+     "learning"
+    ],
+    "aspects": [
+     "説明が一番長くなる部分"
+    ]
+   },
+   {
+    "term": "捨てる日を先に貼り出して、止める人が出るかを待つ",
+    "domains": [
+     "social"
+    ],
+    "aspects": [
+     "誰も使っていない部分"
+    ]
+   },
+   {
+    "term": "一番目立つ所に置き直して、一週間だけ様子を見る",
+    "domains": [
+     "time"
+    ],
+    "aspects": [
+     "誰も使っていない部分"
+    ]
+   },
+   {
+    "term": "頼まれた順をやめて、終わりやすいものから片付ける",
+    "domains": [
+     "time"
+    ],
+    "aspects": [
+     "順番"
+    ]
+   },
+   {
+    "term": "決まった曜日をやめて、溜まった量で始める",
+    "domains": [
+     "time"
+    ],
+    "aspects": [
+     "頻度"
+    ]
+   },
+   {
+    "term": "最初の一歩だけを、外からも見える所に出す",
+    "domains": [
+     "ux"
+    ],
+    "aspects": [
+     "入り口"
+    ]
+   },
+   {
+    "term": "終わりに、次の一歩を一つだけ書き残す",
+    "domains": [
+     "memory"
+    ],
+    "aspects": [
+     "終わり方"
+    ]
+   },
+   {
+    "term": "全員を待つのをやめて、そろった人から始める",
+    "domains": [
+     "time"
+    ],
+    "aspects": [
+     "待ち時間"
+    ]
+   },
+   {
+    "term": "始めるのに要るものを、三つまでに絞る",
+    "domains": [
+     "ux"
+    ],
+    "aspects": [
+     "初期状態"
+    ]
+   },
+   {
+    "term": "うまくいかないときの行き先を、先に一つ決めておく",
+    "domains": [
+     "structure"
+    ],
+    "aspects": [
+     "失敗したときの挙動"
+    ]
+   },
+   {
+    "term": "中身ではなく、終わったあとにどうなるかを名前にする",
+    "domains": [
+     "identity"
+    ],
+    "aspects": [
+     "名前"
+    ]
+   },
+   {
+    "term": "三回に分けていたことを、一回で受け取る",
+    "domains": [
+     "ux"
+    ],
+    "aspects": [
+     "手数"
+    ]
+   },
+   {
+    "term": "急ぎのものだけ、形を変える",
+    "domains": [
+     "ux"
+    ],
+    "aspects": [
+     "見た目"
+    ]
+   },
+   {
+    "term": "決めた理由を、結果の横に一行だけ書く",
+    "domains": [
+     "memory"
+    ],
+    "aspects": [
+     "記録の残り方"
+    ]
+   },
+   {
+    "term": "毎回出てくる例外を一つだけ選び、先に受け口を作る",
+    "domains": [
+     "structure"
+    ],
+    "aspects": [
+     "例外の扱い"
     ]
    }
   ],
@@ -1225,16 +2554,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect": "失敗したときの挙動"
    },
    {
-    "term": "冬眠",
-    "domains": [
-     "nature",
-     "time"
-    ],
-    "how": "カルシウムイオンチャネルは直ちに閉じてイオンが過剰に流入しないようにしている",
-    "source": "https://ja.wikipedia.org/wiki/冬眠",
-    "aspect": "失敗したときの挙動"
-   },
-   {
     "term": "冷蔵庫",
     "domains": [
      "daily",
@@ -1255,16 +2574,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect": "名前"
    },
    {
-    "term": "将棋",
-    "domains": [
-     "play",
-     "rule"
-    ],
-    "how": "成駒は元の駒を裏返して配置することで表示される",
-    "source": "https://ja.wikipedia.org/wiki/将棋",
-    "aspect": "見た目"
-   },
-   {
     "term": "手術",
     "domains": [
      "rule",
@@ -1273,46 +2582,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     "how": "外来菌による感染を防ぐため、手術は無菌の領域を形成して行われる",
     "source": "https://ja.wikipedia.org/wiki/手術",
     "aspect": "境界"
-   },
-   {
-    "term": "持ち時間",
-    "domains": [
-     "time",
-     "play"
-    ],
-    "how": "対局者が時計のボタンを押すことで、外部の干渉を無くすことができた",
-    "source": "https://ja.wikipedia.org/wiki/持ち時間",
-    "aspect": "境界"
-   },
-   {
-    "term": "時計",
-    "domains": [
-     "time",
-     "physical"
-    ],
-    "how": "目盛りの線を細かく刻むことで太陽を漠然と目視するよりも、時刻を細かく把握できるようになった",
-    "source": "https://ja.wikipedia.org/wiki/時計",
-    "aspect": "単位"
-   },
-   {
-    "term": "時計",
-    "domains": [
-     "time",
-     "physical"
-    ],
-    "how": "「ムーンフェイズ」は月食と同様に円を円で隠すことで月相を表現している",
-    "source": "https://ja.wikipedia.org/wiki/時計",
-    "aspect": "見た目"
-   },
-   {
-    "term": "消防",
-    "domains": [
-     "city",
-     "system"
-    ],
-    "how": "アウグストゥスの消防の人員は火事を知らせるために、動くと音が出る金具が付いた制服を着ていた",
-    "source": "https://ja.wikipedia.org/wiki/消防",
-    "aspect": "手数"
    },
    {
     "term": "灌漑",
@@ -1373,16 +2642,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     "how": "カードを変えることで演奏する曲を変えられる",
     "source": "https://ja.wikipedia.org/wiki/オルゴール",
     "aspect": "単位"
-   },
-   {
-    "term": "コーヒー",
-    "domains": [
-     "food",
-     "daily"
-    ],
-    "how": "インスタントコーヒーなど工業的生産の場では、香味等の品質を保つため8つ以上のタイプの豆が混合される",
-    "source": "https://ja.wikipedia.org/wiki/コーヒー",
-    "aspect": "例外の扱い"
    },
    {
     "term": "シートベルト",
@@ -1480,16 +2739,6 @@ export const DEFAULT_LEXICON: Lexicon = {
      "daily",
      "information"
     ],
-    "how": "計測終了の合図があった後も、計測を継続することで精度を向上させる",
-    "source": "https://ja.wikipedia.org/wiki/体温計",
-    "aspect": "終わり方"
-   },
-   {
-    "term": "体温計",
-    "domains": [
-     "daily",
-     "information"
-    ],
     "how": "接触による感染症を防ぐために、5cmほど離れた場所から測定することもある",
     "source": "https://ja.wikipedia.org/wiki/体温計",
     "aspect": "境界"
@@ -1535,16 +2784,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect": "境界"
    },
    {
-    "term": "献血",
-    "domains": [
-     "trust",
-     "social"
-    ],
-    "how": "エイズ検査目的の献血を防ぐためにHIVは異常が認められても通知されない",
-    "source": "https://ja.wikipedia.org/wiki/献血",
-    "aspect": "例外の扱い"
-   },
-   {
     "term": "聴診器",
     "domains": [
      "physical",
@@ -1553,26 +2792,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     "how": "皮膚に接触する際に冷たくないように、ゴムのリングが金属製の円形部を囲んでいるものが多い",
     "source": "https://ja.wikipedia.org/wiki/聴診器",
     "aspect": "入り口"
-   },
-   {
-    "term": "自動列車停止装置",
-    "domains": [
-     "system",
-     "rule"
-    ],
-    "how": "国鉄ATSのB型と同様にレールに常に電流を流し、電流を切ることによって信号を送っている",
-    "source": "https://ja.wikipedia.org/wiki/自動列車停止装置",
-    "aspect": "失敗したときの挙動"
-   },
-   {
-    "term": "自動販売機",
-    "domains": [
-     "economy",
-     "city"
-    ],
-    "how": "新聞の一面を陳列するために、一部だけはケースの透明な窓を内側から覆う形で置いてあり、最後の購入者はその新聞を取り出す",
-    "source": "https://ja.wikipedia.org/wiki/自動販売機",
-    "aspect": "終わり方"
    },
    {
     "term": "落語",
@@ -1676,17 +2895,29 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect",
     "probe"
    ],
-   "text": "{concept_a}のやり方を{material}に持ち込む。見るのは{aspect}。まず{probe}。",
-   "weight": 2
+   "text": "{concept_a}のやり方を、{material}の{aspect}に持ち込む。{concept_how}。まず{probe}。",
+   "weight": 3
+  },
+  {
+   "id": "move_aspect",
+   "tone": "proposal",
+   "needs": [
+    "material",
+    "aspect",
+    "move",
+    "probe"
+   ],
+   "text": "{material}の{aspect}を変える。{move}。まず{probe}。"
   },
   {
    "id": "mechanism_transfer",
    "tone": "proposal",
    "needs": [
     "material",
-    "mechanism"
+    "mechanism",
+    "probe"
    ],
-   "text": "{mechanism_how}（{mechanism}）。{material}の{mechanism_aspect}で同じことをするなら、何が要るか。",
+   "text": "{mechanism_how}（{mechanism}）。{material}の{mechanism_aspect}で同じことをするなら、何が要るか。まず{probe}。",
    "weight": 3
   },
   {
@@ -1707,9 +2938,9 @@ export const DEFAULT_LEXICON: Lexicon = {
     "material",
     "constraint",
     "aspect",
-    "probe"
+    "move"
    ],
-   "text": "{constraint}{material}を作り直すとしたら、{aspect}はどうなるか。まず{probe}。"
+   "text": "{material}の{aspect}を、{constraint}考え直す。たとえば、{move}。"
   },
   {
    "id": "remove_and_see",
@@ -1719,7 +2950,19 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect"
    ],
    "text": "{material}から{aspect}を丸ごと取り除く。困る人がいれば、そこが本体。",
-   "weight": 2
+   "weight": 2,
+   "aspects": [
+    "待ち時間",
+    "名前",
+    "例外の扱い",
+    "手数",
+    "入り口",
+    "一番よく使う部分",
+    "一番お金がかかっている部分",
+    "一番遅いところ",
+    "説明が一番長くなる部分",
+    "やり直しのきかない部分"
+   ]
   },
   {
    "id": "exaggerate",
@@ -1730,7 +2973,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "operation"
    ],
    "text": "{material}の{aspect}だけを極端にする。{operation}くらいまで。",
-   "weight": 0.2
+   "weight": 0.05
   },
   {
    "id": "two_materials",
@@ -1748,10 +2991,22 @@ export const DEFAULT_LEXICON: Lexicon = {
    "tone": "proposal",
    "needs": [
     "material",
-    "aspect"
+    "aspect",
+    "move"
    ],
-   "text": "いちばんヘビーに使う一人のためだけに{material}を作り直す。まず{aspect}が変わるはず。",
-   "weight": 2
+   "text": "いちばんよく使う一人のためだけに、{material}の{aspect}を変える。たとえば、{move}。",
+   "aspects": [
+    "順番",
+    "頻度",
+    "入り口",
+    "終わり方",
+    "初期状態",
+    "名前",
+    "単位",
+    "見た目",
+    "手数",
+    "例外の扱い"
+   ]
   },
   {
    "id": "question_aspect",
@@ -1762,16 +3017,17 @@ export const DEFAULT_LEXICON: Lexicon = {
     "provocation"
    ],
    "text": "{material}の{aspect}について——{provocation}。",
-   "weight": 0.2
+   "weight": 0.05
   },
   {
    "id": "question_assumption",
    "tone": "question",
    "needs": [
     "material",
-    "aspect"
+    "aspect",
+    "probe"
    ],
-   "text": "{material}の{aspect}は、なぜ今の形なのか。"
+   "text": "{material}の{aspect}は、なぜ今の形なのか。まず{probe}。"
   },
   {
    "id": "question_clause",
@@ -1781,7 +3037,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect_q"
    ],
    "text": "{material}について、{aspect_q}。いま答えられるか。",
-   "weight": 2
+   "weight": 0.2
   },
   {
    "id": "question_clause_probe",
@@ -1792,7 +3048,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "probe"
    ],
    "text": "{material}で{aspect_q}。まず{probe}。",
-   "weight": 0.1
+   "weight": 2
   },
   {
    "id": "question_absence",
@@ -1802,7 +3058,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "concept_a",
     "aspect"
    ],
-   "text": "{material}の{aspect}を、{concept_a}のそれと並べてみる。無いものは何か。"
+   "text": "{concept_how}（{concept_a}）。{material}の{aspect}に、これに当たるものはあるか。"
   },
   {
    "id": "question_constrained",
@@ -1813,7 +3069,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "provocation"
    ],
    "text": "{constraint}{material}を扱うとする。{provocation}。",
-   "weight": 0.2
+   "weight": 0.05
   },
   {
    "id": "bare_collision",
@@ -1824,7 +3080,17 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect",
     "probe"
    ],
-   "text": "{concept_a}のやり方を{concept_b}に持ち込む。見るのは{aspect}。まず{probe}。"
+   "text": "{concept_a}のやり方を、{concept_b}の{aspect}に持ち込む。{concept_how}。まず{probe}。"
+  },
+  {
+   "id": "bare_move",
+   "tone": "proposal",
+   "needs": [
+    "concept_a",
+    "aspect",
+    "move"
+   ],
+   "text": "{concept_a}の{aspect}を変えるとしたら。{move}。"
   },
   {
    "id": "bare_swap",

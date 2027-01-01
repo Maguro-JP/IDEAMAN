@@ -113,20 +113,23 @@ def combine(materials: list[str], seed: int | None = None) -> dict:
         if best is None or score > best_score:
             best, best_score = cand, score
     concept = best["term"]
-    aspect = rng.choice([a for a in pools["aspects"] if a.get("kind", "noun") == "noun"])["term"]
-    probe = rng.choice(pools["probes"])["term"]
-    operation = rng.choice(pools["operations"])["term"]
+    # 側面は、その概念のやり方が効くものから引く。試し方と変え方は、決まった
+    # 側面に効くものだけ（乱数で付けると、後ろの一手が前の話とつながらない）。
+    nouns = [a["term"] for a in pools["aspects"] if a.get("kind", "noun") == "noun"]
+    aspect = rng.choice([a for a in best["aspects"] if a in nouns and a != material] or nouns)
+    probe = rng.choice([p for p in pools["probes"] if aspect in p["aspects"]])["term"]
+    move = rng.choice([m for m in pools["moves"] if aspect in m["aspects"]])["term"]
     mood = rng.choice(data.get("moods") or ["静穏"])
 
     templates = {t["id"]: t for t in data["templates"]}
-    chosen = rng.choice(["borrow_from", "swap_aspect", "exaggerate"])
+    chosen = rng.choice(["borrow_from", "move_aspect", "question_absence"])
     slots = {
         "material": material,
         "concept_a": concept,
         "aspect": aspect,
         "probe": probe,
-        "operation": operation,
-        "operation_v": operation,
+        "concept_how": best["how"],
+        "move": move,
     }
     template = templates[chosen]
     text = template["text"]

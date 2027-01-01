@@ -21,7 +21,9 @@ def test_every_template_slot_is_filled():
     for i in range(100):
         seed = combine(seed=i, lexicon=lexicon)
         template = next(t for t in lexicon.templates if t.id == seed.template_id)
-        assert set(seed.slots) == set(template.needs)
+        # 一文を運ぶ語は、型の needs に無い差し込み（`concept_how`）も埋める
+        assert set(template.needs) <= set(seed.slots)
+        assert all(seed.slots.values())
         # 文章化がプレースホルダ不足で落ちないこと
         assert templates.render(seed, lexicon)
 
@@ -173,8 +175,8 @@ def test_no_doubled_tokoro():
 
 
 #: 材料は**ユーザーの語彙**なので、語彙プールと衝突しうる。
-#: 「通知」は材料にもなり、concepts にも入っている。
-COLLIDING_MATERIALS = ["通知", "語彙", "連鎖", "在庫", "評価", "名前", "待ち時間", "忘却"]
+#: 「行列」は材料にもなり、concepts にも入っている。「待ち時間」は側面にもある。
+COLLIDING_MATERIALS = ["行列", "語彙", "予約席", "在庫", "地図", "名前", "待ち時間", "通知"]
 
 
 def _samples(materials, count=1500):
@@ -216,3 +218,60 @@ def test_the_same_check_holds_without_a_theme():
         assert seed.slots.get("concept_a") != seed.slots.get("concept_b"), text
         for smell in ("のの", "をを", "。。"):
             assert smell not in text, text
+
+
+def test_every_part_of_an_idea_speaks_to_the_same_aspect():
+    """試し方・変え方・借りてくるやり方が、名指しした側面に効くものであること。
+
+    乱数で後ろに付けていた頃は、「通知で誰が決めるか。まず一番困っている場面を
+    1つ書き出す」のように、文法は正しいのに前と後ろがつながらない案が、読んだ
+    60件の半分近くを占めていた。**引き継ぎ・分野・重みのどれを掛けても崩れない**
+    ことを見る（どれも抽選の途中で候補を入れ替えるので）。
+    """
+    lexicon = default_lexicon()
+    by_pool = {
+        name: {t.term: t for t in lexicon.pool(name)}
+        for name in ("concepts", "constraints", "probes", "moves")
+    }
+    slot_pool = {
+        "concept_a": "concepts", "constraint": "constraints",
+        "probe": "probes", "move": "moves",
+    }
+    checked = 0
+    for materials in (COLLIDING_MATERIALS, []):
+        previous: tuple = ()
+        for seed in range(1500):
+            idea = combine(
+                materials=materials, seed=seed, lexicon=lexicon,
+                inherit=previous, inherit_count=seed % 3,
+                domain=(None, "time", "analog", "social")[seed % 4],
+            )
+            previous = idea.terms
+            aspect = idea.slots.get("aspect") or idea.slots.get("aspect_q")
+            if aspect is None:
+                continue
+            for slot, pool in slot_pool.items():
+                if slot in idea.slots:
+                    checked += 1
+                    term = by_pool[pool][idea.slots[slot]]
+                    assert aspect in term.aspects, (idea.template_id, idea.slots)
+    assert checked > 2000
+
+
+def test_every_aspect_has_something_to_say():
+    """どの側面にも、試し方・変え方・借りてくるやり方が2つ以上あること。
+
+    1つしか無いと、その側面が出るたびに同じ一文が付いて回る。
+    """
+    lexicon = default_lexicon()
+    for aspect in lexicon.pool("aspects"):
+        pools = ("probes",) if aspect.kind == "clause" else ("probes", "moves", "concepts")
+        for name in pools:
+            fits = [t for t in lexicon.pool(name) if aspect.term in t.aspects]
+            assert len(fits) >= 2, (aspect.term, name)
+    known = {t.term for t in lexicon.pool("aspects")}
+    for name in ("concepts", "constraints", "probes", "moves"):
+        for term in lexicon.pool(name):
+            assert term.aspects and set(term.aspects) <= known, term
+    for template in lexicon.templates:
+        assert set(template.aspects) <= known, template.id

@@ -91,7 +91,6 @@ mechanisms:
   - subject: "冬眠"
     how: "カルシウムイオンチャネルは直ちに閉じてイオンが過剰に流入しないようにしている"
     source: "https://ja.wikipedia.org/wiki/冬眠"
-    aspect: 失敗したときの挙動
     domains: [nature, time]
   - subject: "冷蔵庫"
     how: "飲食店の厨房用では、食材の乾燥を防ぐために、通常の冷蔵庫ではなく恒温高湿庫を低温状態に設定して用いることもある"
@@ -126,7 +125,6 @@ mechanisms:
   - subject: "将棋"
     how: "成駒は元の駒を裏返して配置することで表示される"
     source: "https://ja.wikipedia.org/wiki/将棋"
-    aspect: 見た目
     domains: [play, rule]
   - subject: "尺八"
     how: "現行の尺八の管の内部は、管の内側に残った節を削り取り、漆の地を塗り重ねることで管の内径を精密に調整する"
@@ -145,18 +143,15 @@ mechanisms:
     how: "1890年代ごろからは時計を改造したチェスクロックが考案され、対局者がボタンを押すことで外部の干渉を無くすことができた"
     short: "対局者が時計のボタンを押すことで、外部の干渉を無くすことができた"
     source: "https://ja.wikipedia.org/wiki/持ち時間"
-    aspect: 境界
     domains: [time, play]
   - subject: "時計"
     how: "目盛りの線を細かく刻むことで太陽を漠然と目視するよりも、時刻を細かく把握できるようになった"
     source: "https://ja.wikipedia.org/wiki/時計"
-    aspect: 単位
     domains: [time, physical]
   - subject: "時計"
     how: "実際の月相は、月を楕円弧状に光と影の部分に分けるが、「ムーンフェイズ」は月食と同様に円を円で隠すことで月相を表現している"
     short: "「ムーンフェイズ」は月食と同様に円を円で隠すことで月相を表現している"
     source: "https://ja.wikipedia.org/wiki/時計"
-    aspect: 見た目
     domains: [time, physical]
   - subject: "浄水場"
     how: "原水には砂や土が含まれるため、沈砂池に導いて緩やかな流れの途中で沈殿させることでそれらを取り除く"
@@ -169,7 +164,6 @@ mechanisms:
   - subject: "消防"
     how: "アウグストゥスの消防の人員は火事を知らせるために、動くと音が出る金具が付いた制服を着ていた"
     source: "https://ja.wikipedia.org/wiki/消防"
-    aspect: 手数
     domains: [city, system]
   - subject: "灌漑"
     how: "パイプ内に藻類が繁殖するのを防ぎ、紫外線によるポリエチレンの劣化を防ぐため、パイプを黒にしたり地面に埋めたりする"
@@ -273,7 +267,6 @@ mechanisms:
   - subject: "コーヒー"
     how: "インスタントコーヒーなど工業的生産の場では、香味等の品質を保つため8つ以上のタイプの豆が混合される"
     source: "https://ja.wikipedia.org/wiki/コーヒー"
-    aspect: 例外の扱い
     domains: [food, daily]
   - subject: "コーヒー"
     how: "湯の温度を上げることで苦味が、また温度を下げることで甘みが増えるなど、風味を調節できる"
@@ -359,7 +352,6 @@ mechanisms:
     how: "実測・予測を切り替えたり、予測式としての計測終了の合図があった後も、計測を継続することで精度を向上させる機種もある"
     short: "計測終了の合図があった後も、計測を継続することで精度を向上させる"
     source: "https://ja.wikipedia.org/wiki/体温計"
-    aspect: 終わり方
     domains: [daily, information]
   - subject: "体温計"
     how: "消毒用薬剤の不足するような場所では、接触による感染症等を防ぐために5cmほど離れた場所から測定することもある"
@@ -415,7 +407,6 @@ mechanisms:
   - subject: "献血"
     how: "エイズ検査目的の献血を防ぐためにHIVは異常が認められても通知されない"
     source: "https://ja.wikipedia.org/wiki/献血"
-    aspect: 例外の扱い
     domains: [trust, social]
   - subject: "石垣"
     how: "自然石や、粗割り石を加工せずにそのまま積み上げる方法で、見た目は雑な感じになる"
@@ -445,12 +436,10 @@ mechanisms:
   - subject: "自動列車停止装置"
     how: "国鉄ATSのB型と同様にレールに常に電流を流し、電流を切ることによって信号を送っている"
     source: "https://ja.wikipedia.org/wiki/自動列車停止装置"
-    aspect: 失敗したときの挙動
     domains: [system, rule]
   - subject: "自動販売機"
     how: "新聞の一面を陳列するために、一部だけはケースの透明な窓を内側から覆う形で置いてあり、最後の購入者はその新聞を取り出す"
     source: "https://ja.wikipedia.org/wiki/自動販売機"
-    aspect: 終わり方
     domains: [economy, city]
   - subject: "自動販売機"
     how: "1つの円盤上には6〜8程度の商品が並べられ、回転ボタンを押すことにより商品が循環する仕組みとなっている"
