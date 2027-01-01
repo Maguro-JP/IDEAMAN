@@ -141,7 +141,8 @@ def test_every_template_can_be_rendered():
 
     lexicon = default_lexicon()
     seen = set()
-    for seed in range(500):
+    # 重みの軽い型（0.05）も必ず出る回数にする
+    for seed in range(3000):
         for materials in (["通知"], []):
             # 外から持ち帰った話があるときだけ選ばれる型もある（test_observe で見る）
             found = [("通知", "通知の出し方を見直した話", "https://example.com/a")]
