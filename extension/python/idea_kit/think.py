@@ -90,7 +90,8 @@ def brief(
     if seed["slots"].get("mechanism_how"):
         lines.append(f"よその仕組み: {seed['slots']['mechanism_how']}（{seed['slots']['mechanism']}）")
     elif seed["slots"].get("concept_how"):
-        lines.append(f"よその仕組み: {seed['slots']['concept_how']}（{seed['slots']['concept_a']}）")
+        how, source = seed["slots"]["concept_how"], seed["slots"]["concept_a"]
+        lines.append(f"よその仕組み: {how}（{source}）")
     text = "\n".join(lines)
     return text if len(text) <= CONTEXT_CHARS else text[:CONTEXT_CHARS] + "…"
 

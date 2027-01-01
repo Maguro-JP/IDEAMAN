@@ -966,18 +966,14 @@ class Store:
         古い在庫は**消さない**。全テーマを休ませれば、また出てくる。
         該当が無ければ None を返し、呼び出し側がその場で考える。
         """
-        clause = "state = 'unseen' AND verdict = 'chosen'"
-        params: tuple = ()
-        if domain is not None:
-            clause += " AND domain = ?"
-            params = (domain,)
-        if self.themes(active_only=True):
-            clause += " AND theme_id IN (SELECT id FROM themes WHERE active = 1)"
+        themed = bool(self.themes(active_only=True))
         while True:
             rows = self.conn.execute(
-                f"SELECT * FROM ideas WHERE {clause} "
-                f"ORDER BY pick_score DESC, id LIMIT {SERVE_LOOKAHEAD}",
-                params,
+                "SELECT * FROM ideas WHERE state = 'unseen' AND verdict = 'chosen' "
+                "AND (:domain IS NULL OR domain = :domain) "
+                "AND (NOT :themed OR theme_id IN (SELECT id FROM themes WHERE active = 1)) "
+                "ORDER BY pick_score DESC, id LIMIT :limit",
+                {"domain": domain, "themed": themed, "limit": SERVE_LOOKAHEAD},
             ).fetchall()
             if not rows:
                 return None
