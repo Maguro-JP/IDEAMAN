@@ -3,9 +3,9 @@ name: 46ddbc
 role: session
 repo: IDEAMAN
 state: 作業中
-at: 2027-01-02 02:27（日本時間）
-ts: 1798824457
-left: 1
+at: 2027-01-02 15:13（日本時間）
+ts: 1798870437
+left: 2
 taken_by: 
 taken_at: 
 ---
@@ -20,19 +20,19 @@ taken_at:
 - 控え（checkpoint.py）は無い
 
 ## リポジトリ
-- ブランチ: claude/DEV-20261228
-- 先頭のコミット: 7a7d86d
-- push していないコミット: 2
+- ブランチ: claude/DEV-20270102
+- 先頭のコミット: 213c586
+- push していないコミット: 1
 - コミットしていない変更: 0 ファイル
 
 ## 残っている物
-- 未実装の指示: 0 件
+- 未実装の指示: 1 件
+  - 文は載せていない（検査に当たったか、非公開の名前の一覧を作れない。そのセッションの directives.py --open で読む）
 - 直していないバグ: 0 件
-- この 7 日にフックに差し戻された数: 13（background_first.py 3、gate.sh 3、agent_budget.py 2、agent_gate.py 2、defer_gate.py 1、issue_gate.py 1、reread_check.py 1）
+- この 7 日にフックに差し戻された数: 19（gate.sh 5、background_first.py 3、done_check.py 3、agent_budget.py 2、agent_gate.py 2、reread_check.py 2、defer_gate.py 1、issue_gate.py 1）
 
 ## main に入っていない作業のブランチ
-- 7 本、合計 42 コミット（main と比べた。新しい順）
-  - claude/DEV-20261228: 先に 2 コミット、最後のコミットは 2026-12-28 03:13
+- 6 本、合計 40 コミット（main と比べた。新しい順）
   - claude/DEV-20261128: 先に 23 コミット、最後のコミットは 2026-12-01 05:32
   - claude/DEV-20261123: 先に 5 コミット、最後のコミットは 2026-11-28 00:32
   - claude/DEV-20261116: 先に 4 コミット、最後のコミットは 2026-11-28 00:28
