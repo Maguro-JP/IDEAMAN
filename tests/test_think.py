@@ -184,3 +184,18 @@ def test_a_reply_that_copies_the_old_idea_first_is_read_right():
 
     t = think.think(copies, materials=["通知"], drafts=2, seed=1)
     assert t.text == "通知を一日一回にまとめ、件数を件名に出す。"
+
+
+def test_an_empty_field_is_not_filled_with_the_next_line():
+    """空の欄に、次の欄の行を入れない（正しかった根拠が上書きされる）。"""
+    llm = FakeLocal()
+
+    def empty(system, prompt):
+        reply = llm(system, prompt)
+        return reply.replace("件数が分かれば開かずに済む", "") if reply == REVISED else reply
+
+    t = think.think(empty, materials=["通知"], drafts=2, seed=1)
+    assert "件名" not in t.text and "解約が減った" in t.why
+    for head in ("", "  ", "- ", "5. ", "**"):
+        assert think.parse_expansion(f"案:\n{head}根拠: a\n最初の一手: b") is None, head
+    assert think.parse_expansion("案:\n通知を束ねる\n根拠: a\n最初の一手: b")[0] == "通知を束ねる"

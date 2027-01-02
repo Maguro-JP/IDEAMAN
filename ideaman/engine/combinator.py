@@ -97,6 +97,9 @@ class IdeaSeed:
         テンプレートと、発想を担う語の集合だけで決まる。語順やシードは
         含めない（「星座と手紙」と「手紙と星座」は同じ発想）。
         """
+        # 外の話は、話が違えば別の発想。側面を題から読むので、話を入れないと
+        # 「レジの障害の話」を 1 回使っただけで、次の障害の話が既出になる。
+        finding = self.slots.get("finding")
         terms = sorted(
             # 仕組みは、同じ名前でも説明が違えば別の発想。
             f"{pool}:{term}:{self.slots.get('mechanism_how', '')}"
@@ -105,6 +108,8 @@ class IdeaSeed:
             for pool, term in self.terms
             if pool not in self.SIGNATURE_IGNORED_POOLS
         )
+        if finding:
+            terms.append(f"findings:{finding}")
         return f"{self.template_id}|" + "|".join(terms)
 
 
@@ -189,12 +194,19 @@ def _speaks_to(terms: tuple[Term, ...], allowed: set[str]) -> tuple[Term, ...]:
     return kept or terms
 
 
+def _repeats(aspect: str, material: str) -> bool:
+    """材料の隣に置くと同じ語が続く側面か（「病院の待ち時間の待ち時間」
+    「記録の記録の残り方」）。"""
+    return bool(aspect and material) and (aspect in material or material in aspect)
+
+
 def read_aspects(lexicon: Lexicon, finding: Sequence[str]) -> set[str]:
     """外の話 `(材料, 題, 場所[, 要約])` が、どの側面の話かを読む。読めなければ空。
 
     題を先に見て、読めないときだけ要約を見る（要約は長いぶん、関係の無い語も
     当たる）。材料の語は外してから見る。材料が「値上げ」なら、その語が題に
-    あるのは当たり前で、お金の話だという手がかりにはならない。
+    あるのは当たり前で、お金の話だという手がかりにはならない。材料と同じ語の
+    入った側面も読まない（`_repeats`）。
     """
     material, title = finding[0], finding[1]
     people = lexicon.is_people(material)
@@ -203,7 +215,9 @@ def read_aspects(lexicon: Lexicon, finding: Sequence[str]) -> set[str]:
         hit = {
             t.term
             for t in lexicon.pool("aspects")
-            if (t.people or not people) and any(c in rest for c in t.cues)
+            if (t.people or not people)
+            and not _repeats(t.term, material)
+            and any(c in rest for c in t.cues)
         }
         if hit:
             return hit
@@ -343,6 +357,11 @@ def combine(
         ]
     # 話は、材料に結び付いたものしか使えない。
     findings = [f for f in findings if f[0] in materials]
+    # 連想のときは、親の材料の話だけにする。ほかの材料の話を引くと、親と 1 語も
+    # 共有しない子になる（連鎖が名ばかりになる）。
+    subject = {t for p, t in inherit if p == "materials"} if inherit_count > 0 else set()
+    if subject:
+        findings = [f for f in findings if f[0] in subject]
     if not findings:
         candidates = [t for t in candidates if "finding" not in t.needs] or [
             t for t in lexicon.templates if "finding" not in t.needs
@@ -351,17 +370,42 @@ def combine(
     # 当てて「変える」と言い切ると、話と案がつながらない（「障害で通知が届かない」
     # に「見た目」が付く）。読めない話しか無いときは、問いの型だけにする。
     readable = [f for f in findings if read_aspects(lexicon, f)]
+
+    def weigh(t: Template) -> float:
+        # 読める話が少ないほど、話で言い切る型を選びにくくする。重みが同じままだと、
+        # 読める話が 1 件しか無いときに、使い古した同じ話が続く。
+        if "finding" in t.needs and t.tone != "question":
+            return t.weight * len(readable) / len(findings)
+        return t.weight
+
     if findings and not readable:
         candidates = [
             t for t in candidates if "finding" not in t.needs or t.tone == "question"
         ] or candidates
+    weighed = [weigh(t) for t in candidates]
     template: Template = rng.choices(
-        candidates, weights=[t.weight for t in candidates], k=1
+        candidates, weights=weighed if any(weighed) else None, k=1
     )[0]
+    finding: Sequence[str] | None = None
+    if "finding" in template.needs:
+        # 先頭ほどまだ使っていない話なので、前のほうから引く。
+        # 問いの型は読めない話も運ぶ（新しい話を黙って捨てない）。
+        usable = findings if template.tone == "question" else readable or findings
+        finding = usable[min(rng.randrange(len(usable)), rng.randrange(len(usable)))]
 
     usable_pools = {
         SLOT_TO_POOL[slot] for slot in template.needs if slot in SLOT_TO_POOL
     }
+    # この型に入らない側面（名詞句の所に疑問節など）は、引き継ぐ語に数えない。
+    # 選んだあとで捨てると、親と 1 語も共有しない子になる。
+    shaped = {
+        t.term
+        for s in template.needs
+        if s in ASPECT_SLOTS
+        for t in _pool_for_slot(lexicon, s, "aspects")
+        if not template.aspects or t.term in template.aspects
+    }
+    inherit = [(p, t) for p, t in inherit if p != "aspects" or t in shaped]
     carried = _pick_inherited(rng, inherit, inherit_count, usable_pools)
     slots: dict[str, str] = {}
     used: list[tuple[str, str]] = []
@@ -381,14 +425,10 @@ def combine(
     # 見れば同じではないか」「待ち時間を作り直すとしたら、待ち時間はどうなるか」
     # が出る（3000件中32件で実際に出ていた）。
     about: set[str] = set()
-    if "finding" in template.needs:
-        # 話を先に決め、材料はその話が触れている語にする。先頭ほど
-        # まだ使っていない話なので、前のほうから引く。
-        # 問いの型は読めない話も運ぶ（新しい話を黙って捨てない）。
-        usable = findings if template.tone == "question" else readable
-        at = min(rng.randrange(len(usable)), rng.randrange(len(usable)))
-        material, title, url = usable[at][:3]
-        about = read_aspects(lexicon, usable[at])
+    if finding is not None:
+        # 材料は、その話が触れている語にする。
+        material, title, url = finding[:3]
+        about = read_aspects(lexicon, finding)
         slots["finding"] = title
         slots["finding_url"] = url
         slots["material"] = material
@@ -413,7 +453,8 @@ def combine(
         allowed = {
             t.term
             for t in _without(_pool_for_slot(lexicon, aspect_slot, "aspects"), avoid)
-            if not template.aspects or t.term in template.aspects
+            if (not template.aspects or t.term in template.aspects)
+            and not _repeats(t.term, slots.get("material", ""))
         }
         if people:
             allowed = allowed & fits_people or allowed
@@ -504,8 +545,13 @@ def combine(
         whole = _without(_pool_for_slot(lexicon, slot, pool_name), avoid)
         if slot == aspect_slot:
             whole = tuple(t for t in whole if t.term in allowed) or whole
-        elif slot == "mechanism" and people:
-            whole = tuple(t for t in whole if t.aspect in fits_people) or whole
+        elif slot == "mechanism":
+            whole = tuple(
+                t
+                for t in whole
+                if (not people or t.aspect in fits_people)
+                and not _repeats(t.aspect, slots.get("material", ""))
+            ) or whole
         elif allowed:
             whole = _speaks_to(whole, allowed)
         pool = _filter_by_domain(whole, domain)

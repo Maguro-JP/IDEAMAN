@@ -88,9 +88,17 @@ function expandPrompt(context: string, sketch: string, material: string | undefi
 }
 
 /** 3 行の答えを読む。読めなければ null。 */
+/**
+ * 答えの欄の見出しの後ろ。中身は次の行に書かれていてもよいが、その行が別の欄の
+ * 見出し（字下げ、箇条書き、太字も）なら、欄は空だと読む。
+ */
+const VALUE =
+  '\\s*[:：][^\\S\\n]*(?:\\n\\s*(?=\\S)(?![-*・#\\d.\\s]*' +
+  '(?:弱いところ|直した案|主語|対象|案|根拠|良くなる点|最初の一手)[\\s*]*[:：]))?(\\S.*)';
+
 export function parseExpansion(reply: string, ideaLabel = '案'): { idea: string; why: string; firstStep: string } | null {
   const get = (label: string) => {
-    const m = reply.match(new RegExp(`${label}\\s*[:：]\\s*(.+)`));
+    const m = reply.match(new RegExp(`${label}${VALUE}`));
     return m ? (m[1] as string).trim().replace(/^[「『]|[」』]$/g, '') : '';
   };
   const idea = get(ideaLabel);

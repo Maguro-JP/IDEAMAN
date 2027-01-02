@@ -88,8 +88,10 @@ def provider() -> str:
     知らない値は既定と同じにする。
     """
     scoped = _SCOPED.get()
-    if scoped is not None and scoped in BACKENDS:
-        return scoped
+    if scoped is not None and scoped != CONFIGURED:
+        # 考えている途中で持ち主が閉じたら、そこで止める。ほかの AI に回すと、
+        # 持ち主の違う AI に材料が送られる。
+        return scoped if scoped in BACKENDS else "off"
     if scoped != CONFIGURED and _ONLY is not None and _ONLY in BACKENDS:
         return _ONLY
     raw = os.environ.get("IDEAMAN_LLM", "auto").strip().lower()

@@ -70,6 +70,11 @@ def is_people(lex: dict, material: str) -> bool:
     )
 
 
+def _repeats(aspect: str, material: str) -> bool:
+    """材料の隣に置くと同じ語が続く側面か（「記録の記録の残り方」）。"""
+    return bool(aspect and material) and (aspect in material or material in aspect)
+
+
 def read_aspects(lex: dict, finding: dict) -> set[str]:
     """外の話が、どの側面の話かを読む。題で読めなければ要約を見る。読めなければ空。"""
     material = finding["material"]
@@ -78,7 +83,8 @@ def read_aspects(lex: dict, finding: dict) -> set[str]:
         rest = (text or "").replace(material, " ")
         hit = {
             t["term"] for t in lex["pools"].get("aspects", [])
-            if (t.get("people") or not people) and any(c in rest for c in t.get("cues") or ())
+            if (t.get("people") or not people) and not _repeats(t["term"], material)
+            and any(c in rest for c in t.get("cues") or ())
         }
         if hit:
             return hit
@@ -120,14 +126,23 @@ def combine(materials=(), findings=(), weights=None, seed=None, lex=None) -> dic
     candidates = [t for t in lex["templates"] if fits(t)] or [
         t for t in lex["templates"] if "material" not in t["needs"] and "finding" not in t["needs"]
     ]
-    template = rng.choices(candidates, weights=[t.get("weight", 1.0) for t in candidates], k=1)[0]
+
+    def weigh(t):
+        # 読める話が少ないほど、話で言い切る型を選びにくくする（同じ話が続かないように）。
+        if "finding" in t["needs"] and t["tone"] != "question":
+            return t.get("weight", 1.0) * len(readable) / len(findings)
+        return t.get("weight", 1.0)
+
+    template = rng.choices(candidates, weights=[weigh(t) for t in candidates], k=1)[0]
+    f = None
+    if "finding" in template["needs"]:
+        usable = findings if template["tone"] == "question" else readable
+        f = usable[min(rng.randrange(len(usable)), rng.randrange(len(usable)))]
     slots: dict[str, str] = {}
     terms: list[tuple[str, str]] = []
     novelty = 0.5
     about: set[str] = set()
-    if "finding" in template["needs"]:
-        usable = findings if template["tone"] == "question" else readable
-        f = usable[min(rng.randrange(len(usable)), rng.randrange(len(usable)))]
+    if f is not None:
         about = read_aspects(lex, f)
         slots["finding"] = f["title"]
         if f.get("url"):
@@ -149,7 +164,7 @@ def combine(materials=(), findings=(), weights=None, seed=None, lex=None) -> dic
         only = template.get("aspects")
         allowed = {
             t["term"] for t in _without(_pool_for(lex, aspect_slot), avoid)
-            if not only or t["term"] in only
+            if (not only or t["term"] in only) and not _repeats(t["term"], slots.get("material", ""))
         }
         if people:
             allowed = allowed & fits_people or allowed
@@ -192,8 +207,12 @@ def combine(materials=(), findings=(), weights=None, seed=None, lex=None) -> dic
         pool = _without(_pool_for(lex, slot), avoid)
         if slot == aspect_slot:
             pool = [t for t in pool if t["term"] in allowed] or pool
-        elif slot == "mechanism" and people:
-            pool = [t for t in pool if t.get("aspect") in fits_people] or pool
+        elif slot == "mechanism":
+            pool = [
+                t for t in pool
+                if (not people or t.get("aspect") in fits_people)
+                and not _repeats(t.get("aspect") or "", slots.get("material", ""))
+            ] or pool
         elif allowed:
             pool = _speaks_to(pool, allowed)
         chosen = _weighted(rng, pool, weights)
@@ -236,4 +255,6 @@ def signature(seed: dict) -> str:
         for p, t in seed["terms"]
         if p != "probes"
     )
+    if seed["slots"].get("finding"):  # 話が違えば別の発想
+        parts.append("findings:" + seed["slots"]["finding"])
     return seed["template_id"] + "|" + "|".join(parts)

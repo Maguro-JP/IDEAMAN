@@ -93,6 +93,7 @@ def combine(materials: list[str], seed: int | None = None) -> dict:
     - 材料があるときは材料を使う文型を優先し、片側を材料にする
     - 概念は候補を CANDIDATE_TRIES 回引いて一番遠い組から 1 つ使う
     - 材料と同じ語は概念側から引かない (自己衝突の防止)
+    - 材料が人 (参加者、常連客) なら、人に使える側面だけにする
     """
     data = _load_pools()
     pools = data["pools"]
@@ -102,7 +103,21 @@ def combine(materials: list[str], seed: int | None = None) -> dict:
         raise ValueError("材料が空です。テーマの材料 (名詞の単語) を 1 つ以上渡してください")
 
     material = rng.choice(materials)
-    concepts = [c for c in pools["concepts"] if c["term"] != material]
+    people = data["people"]
+    is_people = material.endswith(tuple(people["endings"])) and not material.endswith(
+        tuple(people["except"])
+    )
+    nouns = [
+        a["term"]
+        for a in pools["aspects"]
+        if a.get("kind", "noun") == "noun"
+        and a["term"] not in material
+        and material not in a["term"]
+        and (a.get("people") or not is_people)
+    ]
+    concepts = [
+        c for c in pools["concepts"] if c["term"] != material and set(c["aspects"]) & set(nouns)
+    ]
     best, best_score = None, -1.0
     for _ in range(CANDIDATE_TRIES):
         cand = rng.choice(concepts)
@@ -115,8 +130,7 @@ def combine(materials: list[str], seed: int | None = None) -> dict:
     concept = best["term"]
     # 側面は、その概念のやり方が効くものから引く。試し方と変え方は、決まった
     # 側面に効くものだけ（乱数で付けると、後ろの一手が前の話とつながらない）。
-    nouns = [a["term"] for a in pools["aspects"] if a.get("kind", "noun") == "noun"]
-    aspect = rng.choice([a for a in best["aspects"] if a in nouns and a != material] or nouns)
+    aspect = rng.choice([a for a in best["aspects"] if a in nouns])
     probe = rng.choice([p for p in pools["probes"] if aspect in p["aspects"]])["term"]
     move = rng.choice([m for m in pools["moves"] if aspect in m["aspects"]])["term"]
     mood = rng.choice(data.get("moods") or ["静穏"])

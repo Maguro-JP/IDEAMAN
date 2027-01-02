@@ -45,13 +45,13 @@ def test_the_hosts_ai_is_the_only_one_asked(tmp_path, monkeypatch):
         return None  # 何も返さなくても、型のまま出る
 
     with Ideaman(tmp_path / "e.db", complete=host) as ideaman:
-        assert llm.provider() == HOST_BACKEND
+        assert llm.provider().startswith(HOST_BACKEND)
         ideaman.theme("予約", ["通知", "締切", "在庫"])
         for _ in range(12):
             assert ideaman.idea()["text"]
     assert asked, "組み込み先の AI が一度も呼ばれなかった"
     # 閉じたら元に戻る。次に作る人に、前の人の AI を残さない
-    assert HOST_BACKEND not in llm.BACKENDS
+    assert not [n for n in llm.BACKENDS if n.startswith(HOST_BACKEND)]
     assert llm.provider() == "local"
 
 
@@ -160,4 +160,69 @@ def test_closing_does_not_undo_the_choice_of_the_tool(tmp_path):
         one.close()
         assert llm.only() == "mine"
     finally:
+        llm.unregister("mine")
+
+
+def test_closing_while_thinking_does_not_send_the_rest_to_another_ai(tmp_path):
+    """考えている途中で閉じたら、残りはどの AI にも送らない。"""
+    other_asked = []
+    other = Ideaman(tmp_path / "b.db", complete=lambda s, p: other_asked.append(p))
+
+    def closes(system, prompt):
+        name = one._backend
+        llm.unregister(name)  # 別のスレッドの close() が外したのと同じ状態
+        llm.use_only(other._backend)
+
+    one = Ideaman(tmp_path / "a.db", complete=closes)
+    one.theme("秘密の計画", ["通知", "締切", "在庫"])
+    one.think(3)
+    assert other_asked == []
+    one.close()
+    other.close()
+
+
+def test_the_choice_made_before_opening_comes_back(tmp_path):
+    llm.register("mine", available=lambda: True, complete=lambda s, p, **_: "答え")
+    try:
+        llm.use_only("mine")
+        with Ideaman(tmp_path / "1.db", complete=lambda s, p: None):
+            pass
+        assert llm.only() == "mine"
+    finally:
+        llm.unregister("mine")
+
+
+def test_a_broken_list_of_materials_leaves_nothing_behind(tmp_path):
+    def breaks():
+        yield "通知"
+        raise RuntimeError("途中で落ちた")
+
+    with Ideaman(tmp_path / "e.db") as ideaman:
+        with pytest.raises(RuntimeError):
+            ideaman.theme("予約", breaks())
+        with pytest.raises(IdeamanError):
+            ideaman.theme("予約", ["通知", 5])
+        assert "error" in tools.register_theme(ideaman.store, "予約", 7)
+        assert ideaman.themes() == [] and not ideaman.store.conn.in_transaction
+
+
+def test_opening_another_while_thinking_does_not_take_over(tmp_path):
+    """AI を渡していない側が考えている途中で、ほかが開いても、材料は渡らない。"""
+    asked, other_asked, opened = [], [], []
+
+    def mine(system, prompt, **_):
+        asked.append(prompt)
+        if not opened:
+            opened.append(Ideaman(tmp_path / "b.db", complete=lambda s, p: other_asked.append(p)))
+
+    llm.register("mine", available=lambda: True, complete=mine)
+    try:
+        llm.use_only("mine")
+        with Ideaman(tmp_path / "a.db") as one:
+            one.theme("秘密の計画", ["通知", "締切", "在庫"])
+            one.think(3)
+        assert opened and len(asked) > 1 and other_asked == []
+    finally:
+        for o in opened:
+            o.close()
         llm.unregister("mine")

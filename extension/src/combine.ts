@@ -99,13 +99,18 @@ export function isPeople(lexicon: Lexicon, material: string): boolean {
 }
 
 /** 外の話が、どの側面の話かを読む。題で読めなければ要約を見る。読めなければ空。 */
+/** 材料の隣に置くと同じ語が続く側面か（「記録の記録の残り方」）。 */
+function repeats(aspect: string, material: string): boolean {
+  return aspect !== '' && material !== '' && (material.includes(aspect) || aspect.includes(material));
+}
+
 export function readAspects(lexicon: Lexicon, finding: Finding): Set<string> {
   const material = finding.material ?? '';
   const people = isPeople(lexicon, material);
   for (const text of [finding.title, finding.summary ?? '']) {
     const rest = material ? text.split(material).join(' ') : text;
     const hit = (lexicon.pools.aspects ?? [])
-      .filter((t) => (t.people || !people) && t.cues?.some((c) => rest.includes(c)))
+      .filter((t) => (t.people || !people) && !repeats(t.term, material) && t.cues?.some((c) => rest.includes(c)))
       .map((t) => t.term);
     if (hit.length) return new Set(hit);
   }
@@ -159,21 +164,30 @@ export function combine(opts: CombineOptions): Seed {
   if (candidates.length === 0) {
     candidates = lexicon.templates.filter((t) => !t.needs.includes('material') && !t.needs.includes('finding'));
   }
-  const template = weightedTemplate(rand, candidates);
+  // 読める話が少ないほど、話で言い切る型を選びにくくする（同じ話が続かないように）。
+  const share = findings.length ? readable.length / findings.length : 0;
+  const weighed = candidates.map((t) => ({
+    template: t,
+    weight: (t.weight ?? 1) * (t.needs.includes('finding') && t.tone !== 'question' ? share : 1),
+  }));
+  const template = weightedTemplate(rand, weighed).template;
+  let finding: Finding | undefined;
+  if (template.needs.includes('finding')) {
+    // 前のほうほど新しい話。
+    const usable = template.tone === 'question' ? findings : readable;
+    finding = usable[Math.min(Math.floor(rand() * usable.length), Math.floor(rand() * usable.length))] as Finding;
+  }
   const slots: Record<string, string> = {};
   const terms: Array<[string, string]> = [];
   let novelty = 0.5;
 
   let about = new Set<string>();
-  if (template.needs.includes('finding')) {
-    // 話を先に決め、材料はその話が触れている語にする。前のほうほど新しい話。
-    const usable = template.tone === 'question' ? findings : readable;
-    const at = Math.min(Math.floor(rand() * usable.length), Math.floor(rand() * usable.length));
-    const f = usable[at] as Finding;
-    about = readAspects(lexicon, f);
-    slots.finding = f.title;
-    if (f.url) slots.finding_url = f.url;
-    slots.material = f.material as string;
+  if (finding) {
+    // 材料は、その話が触れている語にする。
+    about = readAspects(lexicon, finding);
+    slots.finding = finding.title;
+    if (finding.url) slots.finding_url = finding.url;
+    slots.material = finding.material as string;
     terms.push(['materials', slots.material]);
   } else if (template.needs.includes('material')) {
     slots.material = weighted(rand, materials.map((m) => ({ term: m, domains: [] })), weights).term;
@@ -192,7 +206,7 @@ export function combine(opts: CombineOptions): Seed {
     allowed = new Set(
       without(poolFor(lexicon, aspectSlot), avoid)
         .map((t) => t.term)
-        .filter((t) => only.length === 0 || only.includes(t)),
+        .filter((t) => (only.length === 0 || only.includes(t)) && !repeats(t, slots.material ?? '')),
     );
     if (people) allowed = both(allowed, fitsPeople);
     allowed = both(allowed, about);
@@ -231,8 +245,10 @@ export function combine(opts: CombineOptions): Seed {
     if (slot === aspectSlot) {
       const fits = pool.filter((t) => allowed.has(t.term));
       if (fits.length) pool = fits;
-    } else if (slot === 'mechanism' && people) {
-      const fits = pool.filter((t) => fitsPeople.has(t.aspect ?? ''));
+    } else if (slot === 'mechanism') {
+      const fits = pool.filter(
+        (t) => (!people || fitsPeople.has(t.aspect ?? '')) && !repeats(t.aspect ?? '', slots.material ?? ''),
+      );
       if (fits.length) pool = fits;
     } else if (allowed.size > 0) {
       pool = speaksTo(pool, allowed);
@@ -277,5 +293,6 @@ export function signature(seed: Seed): string {
   // 仕組みは、同じ名前でも説明が違えば別の発想。
   const how = seed.slots.mechanism_how ?? '';
   const parts = seed.terms.filter(([pool]) => pool !== 'probes').map(([p, t]) => (p === 'mechanisms' ? `${p}:${t}:${how}` : `${p}:${t}`)).sort();
+  if (seed.slots.finding) parts.push(`findings:${seed.slots.finding}`); // 話が違えば別の発想
   return `${seed.templateId}|${parts.join('|')}`;
 }

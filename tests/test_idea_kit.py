@@ -350,6 +350,26 @@ def test_the_news_is_read_the_same_way_as_in_ideaman():
         ("通知", "ある会社の話", "手数料を値上げした"),
         ("集客", "集客のデザイン刷新", ""),
         ("通知", "ある会社の話", ""),
+        ("病院の待ち時間", "病院の待ち時間、混雑で最長に", ""),
     ):
         mine = engine.read_aspects(lex, {"material": material, "title": title, "summary": summary})
         assert mine == read_aspects(core, (material, title, "", summary)), title
+
+
+def test_the_rules_hold_in_the_kit_too():
+    """本体と同じ: 材料に入っている側面を重ねない、話が違えば別の案、空の欄を埋めない。"""
+    from idea_kit import engine
+    from idea_kit.think import parse_expansion
+
+    signs = {}
+    for title in ("レジのシステム障害で現金のみ", "レジの不具合で二重決済"):
+        made = [
+            combine(["レジ"], [{"material": "レジ", "title": title}], seed=n) for n in range(600)
+        ]
+        signs[title] = {engine.signature(s) for s in made if "finding" in s["slots"]}
+    a, b = signs.values()
+    assert a and b and not a & b
+    for seed in range(1500):
+        slots = combine(["待ち時間"], [], seed=seed)["slots"]
+        assert "待ち時間" not in (slots.get("aspect"), slots.get("mechanism_aspect")), slots
+    assert parse_expansion("案: x\n根拠:\n最初の一手: y") is None

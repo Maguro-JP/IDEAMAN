@@ -20,8 +20,10 @@ Python の道具が IDEAMAN を部品として持つための口:
 
 from __future__ import annotations
 
+import itertools
 import json
 import logging
+import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -36,6 +38,14 @@ HOST_BACKEND = "host"
 
 #: いま開いている `Ideaman` が登録した AI の名前（作った順）。
 _LIVE: list[str] = []
+
+#: 最初の `Ideaman` を開く前に、道具の側が `llm.use_only` で選んでいた AI。
+_BEFORE: str | None = None
+
+_NUMBER = itertools.count(1)
+
+#: 登録と片付けを、1 つずつにする。
+_NAMING = threading.Lock()
 
 Complete = Callable[[str, str], "str | None"]
 
@@ -63,17 +73,19 @@ class Ideaman:
                 return None
             return text if isinstance(text, str) and text.strip() else None
 
-        # 名前は 1 つずつ分ける。同じ名前だと、片方を閉じたときに、もう片方の
-        # AI まで外れる。
-        name, n = HOST_BACKEND, 2
-        while name in llm.BACKENDS:
-            name, n = f"{HOST_BACKEND}-{n}", n + 1
-        llm.register(name, available=lambda: True, complete=ask)
-        llm.use_only(name)
-        self._backend = name
-        _LIVE.append(name)
+        # 名前は 1 つずつ分け、閉じたあとも使い回さない。同じ名前だと、片方を
+        # 閉じたときにもう片方の AI まで外れ、材料が別の AI に送られる。
+        global _BEFORE
+        with _NAMING:
+            name = f"{HOST_BACKEND}-{next(_NUMBER)}"
+            if llm.only() not in _LIVE:
+                _BEFORE = llm.only()
+            llm.register(name, available=lambda: True, complete=ask)
+            llm.use_only(name)
+            self._backend = name
+            _LIVE.append(name)
 
-    def _speaker(self) -> str | None:
+    def _speaker(self) -> str:
         """この呼び出しで使う AI の名前。
 
         自分の AI があればそれ。無ければ、ほかの `Ideaman` が渡された AI は
@@ -81,7 +93,10 @@ class Ideaman:
         """
         if self._backend is not None:
             return self._backend
-        return llm.CONFIGURED if llm.only() in _LIVE else None
+        # 始めたときの選択に固定する。固定しないと、考えている途中で開いた
+        # ほかの `Ideaman` の AI に、残りの材料が送られる。
+        chosen = _BEFORE if llm.only() in _LIVE else llm.only()
+        return chosen if chosen in llm.BACKENDS else llm.CONFIGURED
 
     def _call(self, fn: Callable[..., str], *args: Any, **kwargs: Any) -> dict[str, Any]:
         with llm.scoped(self._speaker()):
@@ -94,6 +109,8 @@ class Ideaman:
         self, name: str, materials: Sequence[str] = (), note: str | None = None
     ) -> dict[str, Any]:
         """いま取り組んでいることと、その部品の名前を教える。"""
+        if not isinstance(materials, str):
+            materials = list(materials or ())  # 途中で落ちる並びなら、登録する前に落とす
         return self._call(tools.register_theme, name, materials, note)
 
     def idea(self, domain: str | None = None) -> dict[str, Any]:
@@ -145,15 +162,17 @@ class Ideaman:
         return self._call(tools.stock_status)
 
     def close(self) -> None:
-        if self._backend is not None:
-            chosen = llm.only() == self._backend
-            llm.unregister(self._backend)
-            _LIVE.remove(self._backend)
-            self._backend = None
-            # 自分の AI が選ばれていたときだけ、まだ開いているものに戻す。
-            # 道具の側が選び直していたら、触らない。
-            if chosen and _LIVE:
-                llm.use_only(_LIVE[-1])
+        if self._backend in _LIVE:
+            with _NAMING:
+                chosen = llm.only() == self._backend
+                llm.unregister(self._backend)
+                _LIVE.remove(self._backend)
+                # 自分の AI が選ばれていたときだけ、まだ開いているものか、開く前の
+                # 選択に戻す。道具の側が選び直していたら、触らない。
+                if chosen:
+                    before = _BEFORE if _BEFORE in llm.BACKENDS else None
+                    llm.use_only(_LIVE[-1] if _LIVE else before)
+                # `_backend` は残す。考えている途中の呼び出しが、ほかの AI に流れない。
         self.store.close()
 
     def __enter__(self) -> Ideaman:

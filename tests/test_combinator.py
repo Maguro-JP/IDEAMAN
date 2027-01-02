@@ -330,3 +330,82 @@ def test_a_clue_inside_another_word_is_not_read():
         ("売り場", "コストコの売り場を歩く"),
     ):
         assert read_aspects(lexicon, (material, title, "")) == set(), title
+
+
+def test_more_clues_inside_other_words():
+    lexicon = default_lexicon()
+    for material, title in (
+        ("給食", "給食の牛乳、産地を変更 - 毎日新聞"),
+        ("電車", "電車の定期券売り場が移転"),
+        ("家具", "家具の輸入会社が倒産"),
+        ("チケット", "チケットの購入場所に長い階段"),
+        ("食堂", "食堂でプロゴルファーが講演"),
+        ("会議", "会議で反対の意思表示"),
+        ("景気", "景気の先行き不透明感強まる"),
+        ("マラソン", "マラソンで日本記録を更新"),
+        ("弁当", "弁当に保存食を採用"),
+        ("カメラ", "カメラはセルフィー人気で再注目"),
+        ("カフェ", "カフェで一手間かけたラテ"),
+        ("野球", "野球部の打者、守備でエラー"),
+        ("介護", "介護付き有料老人ホームが開業"),
+    ):
+        assert read_aspects(lexicon, (material, title, "")) == set(), title
+
+
+def test_who_counts_as_people():
+    lexicon = default_lexicon()
+    for m in ("ユーザー", "メンバー", "スタッフ", "患者さん", "作業員", "看護師", "生徒", "来客"):
+        assert lexicon.is_people(m), m
+    for m in ("集客", "誘客", "送客", "定員", "人員", "前者", "通知", "カードリーダー"):
+        assert not lexicon.is_people(m), m
+
+
+def test_an_aspect_already_in_the_material_is_not_repeated():
+    """「病院の待ち時間の待ち時間」を出さない。読めた側面が外れて乱数になることも無い。"""
+    lexicon = default_lexicon()
+    for material in ("待ち時間", "病院の待ち時間", "見た目", "記録", "説明"):
+        found = [(material, f"{material}、混雑とリニューアルの話", "u")]
+        for seed in range(1500):
+            s = combine(materials=[material], seed=seed, findings=found)
+            used = {s.slots.get(k) for k in ("aspect", "mechanism_aspect")} - {None}
+            assert not any(a in material or material in a for a in used), s
+            if s.template_id in ("news_move", "news_borrow"):
+                assert used <= read_aspects(lexicon, found[0]), s
+
+
+def test_another_story_is_another_idea():
+    a, b = "レジのシステム障害で現金のみ", "レジの不具合で二重決済"
+    sign = {
+        title: {
+            combine(materials=["レジ"], seed=n, findings=[("レジ", title, "u")]).signature
+            for n in range(600)
+        }
+        for title in (a, b)
+    }
+    news = {s for s in sign[a] if s.startswith("news_")}
+    assert news and not news & sign[b]
+
+
+def test_one_readable_story_is_not_told_again_and_again():
+    """読める話が 1 件だけでも、ほかの話のほうが多く出る。読めた話は捨てない。"""
+    found = [("レジ", f"レジの話題その{n}", f"u{n}") for n in range(9)]
+    found.append(("レジ", "レジのシステム障害で現金のみ", "old"))
+    told = [
+        s.slots["finding_url"]
+        for s in (combine(materials=["レジ"], seed=n, findings=found) for n in range(3000))
+        if "finding" in s.slots
+    ]
+    assert 0 < told.count("old") < len(told) * 0.35
+
+
+def test_association_stays_on_the_subject_when_news_is_used():
+    materials = ["通知", "会議", "レジ"]
+    found = [("レジ", "システム障害で停止", "a"), ("会議", "料金を値上げ", "b")]
+    for seed in range(1500):
+        parent = combine(materials=materials, seed=seed, findings=found)
+        child = combine(
+            materials=materials, seed=seed + 9000, findings=found,
+            inherit=parent.terms, inherit_count=2,
+        )
+        if "finding" in child.slots:
+            assert set(child.terms) & set(parent.terms), (parent, child)

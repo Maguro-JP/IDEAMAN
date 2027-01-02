@@ -1,3 +1,4 @@
+import json
 import sqlite3
 
 import pytest
@@ -522,3 +523,33 @@ def test_a_liked_term_still_outweighs_a_disliked_one(store):
     up = weights[_idea_terms(liked_seed)[0][1]]
     down = weights[_idea_terms(disliked_seed)[0][1]]
     assert up > 1.0 > down
+
+
+def test_a_renamed_aspect_keeps_its_weight(tmp_path):
+    """側面の名前を変えても、付けた評価が既定に戻らないこと。"""
+    path = tmp_path / "old.db"
+    first = Store(path)
+    first.conn.execute(
+        "INSERT INTO weights (term, pool, weight) VALUES ('誰が決めるか', 'aspects', 0.25)"
+    )
+    first.conn.commit()
+    first.close()
+    again = Store(path)
+    assert again.weights().get("何かを変えるとき誰が決めるか") == 0.25
+    again.close()
+
+
+def test_an_old_idea_is_rated_under_the_new_name(tmp_path):
+    """前に作った案をあとから評価しても、新しい名前の側面に効くこと。"""
+    path = tmp_path / "old.db"
+    first = Store(path)
+    made = first.save(combine(seed=1), "文", "engine")
+    first.conn.execute(
+        "UPDATE ideas SET seed_json = ? WHERE id = ?",
+        (json.dumps({"terms": [["aspects", "誰が決めるか"]]}, ensure_ascii=False), made.id),
+    )
+    first.conn.commit()
+    first.close()
+    again = Store(path)
+    assert again.terms_of(made.id) == (("aspects", "何かを変えるとき誰が決めるか"),)
+    again.close()

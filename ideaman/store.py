@@ -374,6 +374,18 @@ class Store:
             "AND weight != 1.0",
             tuple(IdeaSeed.SIGNATURE_IGNORED_POOLS),
         )
+        # 名前を変えた側面の評価を引き継ぐ。移さないと、付けた評価が既定に戻る。
+        for old, new in (("誰が決めるか", "何かを変えるとき誰が決めるか"),):
+            self.conn.execute(
+                "UPDATE OR IGNORE weights SET term = ? WHERE pool = 'aspects' AND term = ?",
+                (new, old),
+            )
+            # 前に作った案の種も、新しい名前にする。あとから評価しても効くように。
+            was, now = (json.dumps(["aspects", t], ensure_ascii=False) for t in (old, new))
+            self.conn.execute(
+                "UPDATE ideas SET seed_json = replace(seed_json, ?, ?) WHERE instr(seed_json, ?)",
+                (was, now, was),
+            )
         self.conn.commit()
 
     def close(self) -> None:

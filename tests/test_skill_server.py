@@ -100,3 +100,12 @@ def test_prompt_carries_the_procedure_steps():
     )
     text = got["messages"][0]["content"]["text"]
     assert "線画,検品" in text and "側面" in text
+
+
+def test_people_get_only_aspects_that_fit_them():
+    """配る手順でも「担当者の単位」を出さない（本体と同じ決まり）。"""
+    server = _load()
+    fits = {a["term"] for a in server._load_pools()["pools"]["aspects"] if a.get("people")}
+    for seed in range(1500):
+        assert server.combine(["担当者"], seed)["slots"]["aspect"] in fits
+    assert all(server.combine(["待ち時間"], n)["slots"]["aspect"] != "待ち時間" for n in range(500))

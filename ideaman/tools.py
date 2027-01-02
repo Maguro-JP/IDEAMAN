@@ -239,7 +239,8 @@ def register_theme(
     """
     # 文字列のまま渡されると 1 文字ずつに割れ、全部が材料の検査で落ちて、
     # 材料 0 件のまま成功したように返る。
-    if isinstance(materials, str):
+    materials = materials if materials is not None else []
+    if not isinstance(materials, (list, tuple)) or not all(isinstance(m, str) for m in materials):
         return json.dumps(
             {"error": '材料は並びで渡してください（例: ["通知", "予約枠"]）。'}, ensure_ascii=False
         )

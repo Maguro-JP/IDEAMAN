@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { combine, DEFAULT_LEXICON, Ideas, inspect, parseExpansion, think } from '../src/index.ts';
+import { combine, DEFAULT_LEXICON, Ideas, inspect, parseExpansion, signature, think } from '../src/index.ts';
 import type { Complete } from '../src/index.ts';
 
 /** 小さいローカル LLM のふり。頼まれた形を見て答える。 */
@@ -137,4 +137,21 @@ test('直した案には、根拠と最初の一手もそろえる。欠けて�
   };
   const u = await think({ ...BASE, complete: half, drafts: 2, seed: 1 });
   assert.ok(!u.text.includes('件名') && u.why?.includes('解約が減った'));
+});
+
+test('材料に入っている側面を重ねない。話が違えば別の案。空の欄を次の行で埋めない', () => {
+  const signs = ['レジのシステム障害で現金のみ', 'レジの不具合で二重決済'].map((title) => {
+    const out = new Set<string>();
+    for (let seed = 0; seed < 600; seed++) {
+      const s = combine({ lexicon: DEFAULT_LEXICON, materials: ['レジ'], seed, findings: [{ material: 'レジ', title }] });
+      if (s.slots.finding) out.add(signature(s));
+    }
+    return out;
+  });
+  assert.ok(signs[0]!.size > 0 && [...signs[0]!].every((x) => !signs[1]!.has(x)));
+  for (let seed = 0; seed < 1500; seed++) {
+    const { slots } = combine({ lexicon: DEFAULT_LEXICON, materials: ['待ち時間'], seed });
+    assert.ok(slots.aspect !== '待ち時間' && slots.mechanism_aspect !== '待ち時間', JSON.stringify(slots));
+  }
+  assert.equal(parseExpansion('案: x\n根拠:\n最初の一手: y'), null);
 });
