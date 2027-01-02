@@ -189,6 +189,11 @@ def export_lexicon(
                     row[key] = getattr(t, key)
             if t.aspects:
                 row["aspects"] = list(t.aspects)
+            # 話の題から側面を読むための印。古い決まりの相手には要らない。
+            if with_findings and t.cues:
+                row["cues"] = list(t.cues)
+            if with_findings and t.people:
+                row["people"] = True
             rows.append(row)
         pools[name] = rows
     return {
@@ -196,6 +201,14 @@ def export_lexicon(
         "from": "ideaman",
         "pools": pools,
         "moods": list(lexicon.moods),
+        **(
+            {"people": {
+                "endings": list(lexicon.people_endings),
+                "except": list(lexicon.people_except),
+            }}
+            if with_findings
+            else {}
+        ),
         "templates": [
             {
                 "id": t.id,

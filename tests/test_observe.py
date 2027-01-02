@@ -142,7 +142,7 @@ def test_a_finding_becomes_an_idea_about_the_material_it_touches(store, theme):
     made = 0
     for _ in range(400):
         idea = service.generate_idea(store, use_llm=False)
-        if idea.template_id != "news_link":
+        if not idea.template_id.startswith("news_"):
             continue
         made += 1
         about = store.idea_context(idea.id)
@@ -161,7 +161,8 @@ def test_findings_of_a_removed_material_are_no_longer_used(store, theme):
     store.drop_materials(theme.id, ["通知", "api"])
     assert store.findings(theme.id) == []
     for _ in range(200):
-        assert service.generate_idea(store, use_llm=False).template_id != "news_link"
+        idea = service.generate_idea(store, use_llm=False)
+        assert not idea.template_id.startswith("news_")
 
 
 def test_no_sentence_is_broken_by_a_quoted_title():
@@ -181,7 +182,7 @@ def test_no_sentence_is_broken_by_a_quoted_title():
         idea_seed = combine(materials=["通知", "在庫"], seed=seed, findings=found)
         text = templates.render(idea_seed, lexicon)
         assert "{" not in text and "}" not in text and "通知と通知" not in text, text
-        if idea_seed.template_id == "news_link":
+        if idea_seed.template_id.startswith("news_"):
             made += 1
             assert text.count("「") == 1 and text.count("」") == 1, text
             assert idea_seed.slots["material"] == "通知"

@@ -107,12 +107,12 @@ def _expand_prompt(context: str, sketch: str, material: str | None) -> str:
     )
 
 
-def parse_expansion(reply: str) -> tuple[str, str, str] | None:
+def parse_expansion(reply: str, label: str = "案") -> tuple[str, str, str] | None:
     def get(label: str) -> str:
         m = re.search(rf"{label}\s*[:：]\s*(.+)", reply)
         return m.group(1).strip().strip("「」『』") if m else ""
 
-    idea, why, step = get("案"), get("根拠"), get("最初の一手")
+    idea, why, step = get(label), get("根拠"), get("最初の一手")
     return (idea, why, step) if idea and why and step else None
 
 
@@ -176,12 +176,13 @@ def think(
     seed: int | None = None,
 ) -> Thought:
     """その場で考える。LLM が全部だめでも、型のままの案を返す。"""
-    plain_findings = [(m, t, u) for m, t, u, _ in findings]
     all_drafts: list[Draft] = []
     for i in range(max(1, drafts)):
         s = combine(
             materials=materials,
-            findings=[{"material": m, "title": t, "url": u} for m, t, u in plain_findings],
+            findings=[
+                {"material": m, "title": t, "url": u, "summary": s} for m, t, u, s in findings
+            ],
             weights=weights,
             seed=None if seed is None else seed + i,
             lex=lexicon,
@@ -231,20 +232,22 @@ def think(
         complete,
         f"{context}\n\n案: {chosen.idea}\n\n"
         "この案のいちばん弱いところを一言で言い、それを直した案を 1 文で書いてください。"
-        "次の 2 行だけで答えます。\n弱いところ: （一言）\n直した案: （1 文）",
+        "根拠と最初の一手も、直した案に合わせて書き直します。次の 4 行だけで答えます。\n"
+        "弱いところ: （一言）\n直した案: （1 文）\n根拠: （1 文）\n"
+        "最初の一手: （1 文。明日 30 分でできること）",
     )
     calls += 1
-    m = re.search(r"直した案\s*[:：]\s*(.+)", reply or "")
-    if m:
-        revised = m.group(1).strip()
+    # 案だけ差し替えると、根拠と最初の一手が直す前の案のまま残り、話が食い違う。
+    # そろって返ったときだけ直し、欠けていたら直す前の一式のままにする。
+    # 元の案を写してから答える AI がいるので、読むのは「直した案」の行だけ。
+    revised = parse_expansion(reply or "", "直した案")
+    if revised:
+        idea, why, step = revised
         others = [k for k in kept if k is not chosen]
         if (
-            inspect(
-                revised, chosen.why, chosen.first_step, chosen.seed["slots"].get("material"), others
-            )
-            is None
+            inspect(idea, why, step, chosen.seed["slots"].get("material"), others) is None
         ):
-            chosen.idea = revised
+            chosen.idea, chosen.why, chosen.first_step = idea, why, step
 
     return Thought(
         text=chosen.idea, source="thought", chosen=chosen, drafts=all_drafts, calls=calls

@@ -93,6 +93,6 @@ node extension/scripts/vendor.mjs <ツールの場所> --lang ts --to src/vendor
 
 ```bash
 npm run sync     # IDEAMAN の語彙を写す（Python 側のテストが一致を確かめる）
-npm test         # 3000 件作って文が壊れないことなど 13 件
+npm test         # 3000 件作って文が壊れないことなど
 npm run typecheck
 ```

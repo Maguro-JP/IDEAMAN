@@ -54,7 +54,9 @@ def _run_days(store, worker, clock, days: int) -> None:
     for day in range(days):
         for hour in (0, 8, 13, 21):
             clock["now"] = START + timedelta(days=day, hours=hour)
-            worker.tick(clock["now"].replace(tzinfo=None))
+            # `tick` が受けるのは手元の時刻。UTC のまま時差を外して渡すと、
+            # 手元が日本時間のときに 9 時間ずれて、配信の回数が合わない。
+            worker.tick(clock["now"].astimezone().replace(tzinfo=None))
 
 
 def test_ten_days_of_running_stays_healthy(running):

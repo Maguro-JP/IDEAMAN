@@ -92,6 +92,32 @@ function speaksTo(terms: readonly Term[], allowed: Set<string>): Term[] {
   return kept.length ? kept : [...terms];
 }
 
+/** 材料が人を指す語か。語の終わりで見る。 */
+export function isPeople(lexicon: Lexicon, material: string): boolean {
+  const ends = (list: readonly string[] | undefined): boolean => (list ?? []).some((e) => material.endsWith(e));
+  return ends(lexicon.people?.endings) && !ends(lexicon.people?.except);
+}
+
+/** 外の話が、どの側面の話かを読む。題で読めなければ要約を見る。読めなければ空。 */
+export function readAspects(lexicon: Lexicon, finding: Finding): Set<string> {
+  const material = finding.material ?? '';
+  const people = isPeople(lexicon, material);
+  for (const text of [finding.title, finding.summary ?? '']) {
+    const rest = material ? text.split(material).join(' ') : text;
+    const hit = (lexicon.pools.aspects ?? [])
+      .filter((t) => (t.people || !people) && t.cues?.some((c) => rest.includes(c)))
+      .map((t) => t.term);
+    if (hit.length) return new Set(hit);
+  }
+  return new Set();
+}
+
+/** 両方にあるものだけにする。1 つも残らなければ、元のまま。 */
+function both(a: Set<string>, b: Set<string>): Set<string> {
+  const kept = [...a].filter((x) => b.has(x));
+  return kept.length ? new Set(kept) : a;
+}
+
 function poolFor(lexicon: Lexicon, slot: string): Term[] {
   const pool = lexicon.pools[SLOT_TO_POOL[slot] ?? ''] ?? [];
   const kind = SLOT_KINDS[slot];
@@ -118,12 +144,16 @@ export function combine(opts: CombineOptions): Seed {
   const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
   const rand = rng(seed);
   const findings = (opts.findings ?? []).filter((f) => f.material && materials.includes(f.material));
+  const readable = findings.filter((f) => readAspects(lexicon, f).size > 0);
   const hasMechanisms = (lexicon.pools.mechanisms ?? []).length > 0;
 
   let candidates = lexicon.templates.filter((t) => {
     if (t.needs.includes('material') !== materials.length > 0) return false;
     if (t.needs.includes('mechanism') && !hasMechanisms) return false;
-    if (t.needs.includes('finding') && findings.length === 0) return false;
+    if (t.needs.includes('finding')) {
+      // 側面を読めない話しか無いときは、問いの型だけにする。
+      if (readable.length === 0 && (findings.length === 0 || t.tone !== 'question')) return false;
+    }
     return t.needs.every((n) => SPECIAL.has(n) || n in SLOT_TO_POOL);
   });
   if (candidates.length === 0) {
@@ -134,10 +164,13 @@ export function combine(opts: CombineOptions): Seed {
   const terms: Array<[string, string]> = [];
   let novelty = 0.5;
 
+  let about = new Set<string>();
   if (template.needs.includes('finding')) {
     // 話を先に決め、材料はその話が触れている語にする。前のほうほど新しい話。
-    const at = Math.min(Math.floor(rand() * findings.length), Math.floor(rand() * findings.length));
-    const f = findings[at] as Finding;
+    const usable = template.tone === 'question' ? findings : readable;
+    const at = Math.min(Math.floor(rand() * usable.length), Math.floor(rand() * usable.length));
+    const f = usable[at] as Finding;
+    about = readAspects(lexicon, f);
     slots.finding = f.title;
     if (f.url) slots.finding_url = f.url;
     slots.material = f.material as string;
@@ -151,6 +184,8 @@ export function combine(opts: CombineOptions): Seed {
   // 側面は後で引く。それまでは使ってよい側面の集合を持ち回り、概念や制約が
   // 選ばれるたびに、その語が効く側面へ狭める。
   const aspectSlot = template.needs.find((s) => ASPECT_SLOTS.includes(s));
+  const people = isPeople(lexicon, slots.material ?? '');
+  const fitsPeople = new Set((lexicon.pools.aspects ?? []).filter((t) => t.people).map((t) => t.term));
   let allowed = new Set<string>();
   if (aspectSlot) {
     const only = template.aspects ?? [];
@@ -159,10 +194,11 @@ export function combine(opts: CombineOptions): Seed {
         .map((t) => t.term)
         .filter((t) => only.length === 0 || only.includes(t)),
     );
+    if (people) allowed = both(allowed, fitsPeople);
+    allowed = both(allowed, about);
   }
   const narrow = (term: Term): void => {
-    const both = (term.aspects ?? []).filter((a) => allowed.has(a));
-    if (both.length) allowed = new Set(both);
+    allowed = both(allowed, new Set(term.aspects ?? []));
   };
 
   const conceptSlots = template.needs.filter((s) => SLOT_TO_POOL[s] === 'concepts');
@@ -194,6 +230,9 @@ export function combine(opts: CombineOptions): Seed {
     let pool = without(poolFor(lexicon, slot), avoid);
     if (slot === aspectSlot) {
       const fits = pool.filter((t) => allowed.has(t.term));
+      if (fits.length) pool = fits;
+    } else if (slot === 'mechanism' && people) {
+      const fits = pool.filter((t) => fitsPeople.has(t.aspect ?? ''));
       if (fits.length) pool = fits;
     } else if (allowed.size > 0) {
       pool = speaksTo(pool, allowed);
@@ -235,6 +274,8 @@ export function render(seed: Seed, lexicon: Lexicon): string {
 
 /** 同じ発想に戻ってきたかを見る署名。語順と、試し方（probes）は含めない。 */
 export function signature(seed: Seed): string {
-  const parts = seed.terms.filter(([pool]) => pool !== 'probes').map(([p, t]) => `${p}:${t}`).sort();
+  // 仕組みは、同じ名前でも説明が違えば別の発想。
+  const how = seed.slots.mechanism_how ?? '';
+  const parts = seed.terms.filter(([pool]) => pool !== 'probes').map(([p, t]) => (p === 'mechanisms' ? `${p}:${t}:${how}` : `${p}:${t}`)).sort();
   return `${seed.templateId}|${parts.join('|')}`;
 }

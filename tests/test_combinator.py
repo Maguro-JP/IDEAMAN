@@ -1,5 +1,5 @@
 from ideaman.engine import templates
-from ideaman.engine.combinator import SLOT_TO_POOL, _distance, combine
+from ideaman.engine.combinator import SLOT_TO_POOL, _distance, combine, read_aspects
 from ideaman.engine.lexicon import Term, default_lexicon
 
 
@@ -275,3 +275,58 @@ def test_every_aspect_has_something_to_say():
             assert term.aspects and set(term.aspects) <= known, term
     for template in lexicon.templates:
         assert set(template.aspects) <= known, template.id
+
+
+def test_the_news_decides_the_aspect():
+    """外の話の案は、題から読んだ側面の話になる。乱数の側面を当てない。"""
+    found = [("通知", "通信障害で通知が届かない", "https://example.com/a")]
+    seen = set()
+    for seed in range(3000):
+        s = combine(materials=["通知"], seed=seed, findings=found)
+        if "finding" in s.slots:
+            seen.add(s.template_id)
+            assert s.slots["aspect"] == "失敗したときの挙動", s
+    assert seen == {"news_link", "news_move", "news_borrow"}
+
+
+def test_news_we_cannot_read_only_becomes_a_question():
+    """側面を読めない話で「変える」と言い切らない。話を捨てもしない。"""
+    found = [("通知", "通知のある暮らし", "https://example.com/a")]
+    made = [combine(materials=["通知"], seed=seed, findings=found) for seed in range(2000)]
+    assert {s.template_id for s in made if "finding" in s.slots} == {"news_link"}
+
+
+def test_the_material_itself_is_not_a_clue():
+    lexicon = default_lexicon()
+    assert read_aspects(lexicon, ("値上げ", "値上げの話", "")) == set()
+    assert read_aspects(lexicon, ("通知", "通知の値上げ", "")) == {"一番お金がかかっている部分"}
+
+
+def test_people_are_not_treated_as_parts():
+    """「参加者の単位」「常連客の記録の残り方」を出さない。"""
+    lexicon = default_lexicon()
+    fits = {t.term for t in lexicon.pool("aspects") if t.people}
+    assert lexicon.is_people("参加者") and not lexicon.is_people("集客")
+    for material in ("参加者", "常連客"):
+        for seed in range(1500):
+            slots = combine(materials=[material], seed=seed).slots
+            used = {slots.get(k) for k in ("aspect", "aspect_q", "mechanism_aspect")} - {None}
+            assert used <= fits, slots
+
+
+def test_every_aspect_can_be_read_from_the_news():
+    for t in default_lexicon().pool("aspects"):
+        assert t.kind != "noun" or t.cues or t.term == "誰も見ていない部分", t.term
+
+
+def test_a_clue_inside_another_word_is_not_read():
+    """別の語の一部に当たって、関係の無い側面を読めたことにしない。"""
+    lexicon = default_lexicon()
+    for material, title in (
+        ("通知", "スマホの通知でできることは何か"),
+        ("バス", "バス事故で31人がけが"),
+        ("予約", "予約サイトのパスワードをリセットする方法"),
+        ("会議", "会議室で発達障害に向き合う"),
+        ("売り場", "コストコの売り場を歩く"),
+    ):
+        assert read_aspects(lexicon, (material, title, "")) == set(), title

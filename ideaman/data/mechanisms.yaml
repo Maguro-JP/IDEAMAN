@@ -72,7 +72,6 @@ mechanisms:
   - subject: "ラウンドアバウト"
     how: "車両がショートカットして走行することを防ぐためわずかな段差を設ける"
     source: "https://ja.wikipedia.org/wiki/ラウンドアバウト"
-    aspect: 境界
     domains: [city, rule]
   - subject: "ラウンドアバウト"
     how: "錯綜する交錯箇所を減らすことで交差点内での衝突リスクを低下させたり速度抑制による重大事故の減少を目的とする"
@@ -137,7 +136,6 @@ mechanisms:
   - subject: "手術"
     how: "外来菌による感染を防ぐため、手術は無菌の領域を形成して行われる"
     source: "https://ja.wikipedia.org/wiki/手術"
-    aspect: 境界
     domains: [rule, physical]
   - subject: "持ち時間"
     how: "1890年代ごろからは時計を改造したチェスクロックが考案され、対局者がボタンを押すことで外部の干渉を無くすことができた"
@@ -258,7 +256,6 @@ mechanisms:
   - subject: "オルゴール"
     how: "カードを変えることで演奏する曲を変えられる"
     source: "https://ja.wikipedia.org/wiki/オルゴール"
-    aspect: 単位
     domains: [physical, creation]
   - subject: "クラッチ"
     how: "レバーを握るとクラッチが切れ、レバーの操作を途中で止めることで半クラッチ状態にできる"
@@ -298,7 +295,6 @@ mechanisms:
     how: "麦芽の製法は種子に水と空気を与えて発芽させ、発酵過程に入る前に麦芽の成長を止めるため窯内で乾燥焙煎させる"
     short: "発酵過程に入る前に麦芽の成長を止めるため、窯内で乾燥焙煎させる"
     source: "https://ja.wikipedia.org/wiki/ビール"
-    aspect: 終わり方
     domains: [food, time]
   - subject: "ビール"
     how: "混濁の原因となるタンパク質は、温度を+1〜-1℃程度に下げることにより析出し、一部の酵母とともに沈降する"
@@ -312,7 +308,6 @@ mechanisms:
     how: "ノック式はドライアップしにくいインクの配合や、ばねでボールを押し出し非筆記時に隙間を封じることでドライアップを防いでいる"
     short: "ばねでボールを押し出し、非筆記時に隙間を封じることでドライアップを防いでいる"
     source: "https://ja.wikipedia.org/wiki/ボールペン"
-    aspect: 終わり方
     domains: [daily, physical]
   - subject: "ボールペン"
     how: "油性7水性3の割合で混合した状態で安定させることにより、水性の滑らかな書き味と、油性の鮮やかで濃い筆記線を両立している"
@@ -326,13 +321,11 @@ mechanisms:
   - subject: "ミシン"
     how: "一つ前の縫い目のループの中に次の縫い目のループを通すことにより、糸の抜けを阻止する"
     source: "https://ja.wikipedia.org/wiki/ミシン"
-    aspect: 順番
     domains: [physical, creation]
   - subject: "ヴァイオリン"
     how: "経年の歪みを防ぐため、予め長期間天然乾燥されるが、現在では乾燥釜をつかった強制乾燥によるKW材を使用する場合も多い"
     short: "経年の歪みを防ぐため、予め長期間天然乾燥される"
     source: "https://ja.wikipedia.org/wiki/ヴァイオリン"
-    aspect: 初期状態
     domains: [creation, physical]
   - subject: "人工呼吸器"
     how: "ベローズの上にある可動式の重りをスライドさせることで、膨張圧を変化させることができた"
@@ -357,7 +350,6 @@ mechanisms:
     how: "消毒用薬剤の不足するような場所では、接触による感染症等を防ぐために5cmほど離れた場所から測定することもある"
     short: "接触による感染症を防ぐために、5cmほど離れた場所から測定することもある"
     source: "https://ja.wikipedia.org/wiki/体温計"
-    aspect: 境界
     domains: [daily, information]
   - subject: "印鑑"
     how: "個人・官職・団体の印として公私の文書に押して特有の痕跡を残すことにより、その責任や権威を証明する事に用いる"
@@ -452,7 +444,6 @@ mechanisms:
   - subject: "落語"
     how: "視線や体勢の角度を変えることで、登場人物の間の遠近や位置関係を表現することもできる"
     source: "https://ja.wikipedia.org/wiki/落語"
-    aspect: 見た目
     domains: [culture, communication]
   - subject: "運河"
     how: "インクラインからさらに進んで、船を水に浮かべた箱をエレベータのように垂直に昇降させることで水位差を吸収する"
@@ -462,7 +453,6 @@ mechanisms:
     how: "無料区間の高速道路/高規格道路のインターチェンジに隣接して設置することで、SA/PAの役割も同時に果たす"
     short: "無料区間の高速道路のインターチェンジに隣接して設置することで、SA/PAの役割も果たす"
     source: "https://ja.wikipedia.org/wiki/道の駅"
-    aspect: 入り口
     domains: [city, space]
   - subject: "電子レンジ"
     how: "マイクロ波を食品などに照射して、極性をもつ水分子に直接エネルギーを与え、分子を振動・回転させることで温度を上げる"

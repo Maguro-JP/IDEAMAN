@@ -264,8 +264,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "how": "待つ人に、座る場所とすることを用意しておく",
     "aspects": [
      "待ち時間",
-     "一番遅いところ",
-     "見た目"
+     "一番遅いところ"
     ]
    },
    {
@@ -710,7 +709,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     "how": "預かった物と同じ番号の札を渡し、札と引き換えに返す",
     "aspects": [
      "記録の残り方",
-     "境界",
      "入り口"
     ]
    },
@@ -892,8 +890,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "how": "事情を聞く前に、全員を同じ一つの数字で見る",
     "aspects": [
      "入り口",
-     "単位",
-     "境界"
+     "単位"
     ]
    },
    {
@@ -1242,20 +1239,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     ],
     "aspects": [
      "一番よく使う部分",
-     "境界",
-     "例外の扱い"
-    ]
-   },
-   {
-    "term": "元に戻せない形で",
-    "domains": [
-     "rule",
-     "time"
-    ],
-    "aspects": [
-     "やり直しのきかない部分",
-     "失敗したときの挙動",
-     "順番"
+     "境界"
     ]
    },
    {
@@ -1266,7 +1250,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     ],
     "aspects": [
      "記録の残り方",
-     "入り口",
      "失敗したときの挙動"
     ]
    },
@@ -1481,24 +1464,61 @@ export const DEFAULT_LEXICON: Lexicon = {
     "term": "順番",
     "domains": [
      "structure"
+    ],
+    "cues": [
+     "優先",
+     "先行",
+     "順次",
+     "抽選",
+     "先着",
+     "順番"
     ]
    },
    {
     "term": "頻度",
     "domains": [
      "time"
+    ],
+    "cues": [
+     "毎日",
+     "毎週",
+     "毎月",
+     "回数",
+     "定期",
+     "24時間"
     ]
    },
    {
     "term": "入り口",
     "domains": [
      "ux"
-    ]
+    ],
+    "cues": [
+     "申し込み",
+     "受付開始",
+     "入会",
+     "入場",
+     "本人確認",
+     "会員登録",
+     "新規登録",
+     "認証"
+    ],
+    "people": true
    },
    {
     "term": "終わり方",
     "domains": [
      "ux"
+    ],
+    "cues": [
+     "終了",
+     "廃止",
+     "撤退",
+     "閉店",
+     "閉鎖",
+     "解散",
+     "打ち切り",
+     "最終日"
     ]
    },
    {
@@ -1506,30 +1526,87 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "time",
      "ux"
-    ]
+    ],
+    "cues": [
+     "行列",
+     "混雑",
+     "遅延",
+     "遅れ",
+     "待ち時間",
+     "延期",
+     "即日",
+     "渋滞"
+    ],
+    "people": true
    },
    {
     "term": "初期状態",
     "domains": [
      "structure"
+    ],
+    "cues": [
+     "初期設定",
+     "標準で",
+     "デフォルト",
+     "既定で",
+     "自動で有効",
+     "初心者"
     ]
    },
    {
     "term": "失敗したときの挙動",
     "domains": [
      "rule"
+    ],
+    "cues": [
+     "システム障害",
+     "通信障害",
+     "大規模障害",
+     "障害発生",
+     "不具合",
+     "停止",
+     "誤送信",
+     "誤って",
+     "漏えい",
+     "漏洩",
+     "流出",
+     "復旧",
+     "エラー",
+     "来なくな",
+     "届かな",
+     "つながら",
+     "誤配"
     ]
    },
    {
     "term": "名前",
     "domains": [
      "language"
+    ],
+    "cues": [
+     "改称",
+     "改名",
+     "名称",
+     "呼称",
+     "呼び名",
+     "商標"
     ]
    },
    {
     "term": "単位",
     "domains": [
      "structure"
+    ],
+    "cues": [
+     "一人用",
+     "一人分",
+     "お一人様",
+     "まとめ売り",
+     "単位",
+     "個別",
+     "定額",
+     "バラ売り",
+     "小分け"
     ]
    },
    {
@@ -1537,38 +1614,90 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "art",
      "ux"
+    ],
+    "cues": [
+     "デザイン",
+     "刷新",
+     "リニューアル",
+     "表示",
+     "配色",
+     "ロゴ",
+     "見た目"
     ]
    },
    {
     "term": "手数",
     "domains": [
      "ux"
-    ]
+    ],
+    "cues": [
+     "自動化",
+     "ワンタップ",
+     "省力化",
+     "手間",
+     "一括",
+     "効率化",
+     "セルフ",
+     "無人"
+    ],
+    "people": true
    },
    {
     "term": "記録の残り方",
     "domains": [
      "memory",
      "information"
+    ],
+    "cues": [
+     "履歴",
+     "議事録",
+     "保存",
+     "録音",
+     "アーカイブ",
+     "改ざん",
+     "記録を"
     ]
    },
    {
     "term": "例外の扱い",
     "domains": [
      "rule"
-    ]
+    ],
+    "cues": [
+     "例外",
+     "免除",
+     "特例",
+     "対象外",
+     "無断"
+    ],
+    "people": true
    },
    {
     "term": "境界",
     "domains": [
      "structure",
      "space"
+    ],
+    "cues": [
+     "制限",
+     "禁止",
+     "規制",
+     "限定",
+     "解禁",
+     "締め出"
     ]
    },
    {
     "term": "一番よく使う部分",
     "domains": [
      "ux"
+    ],
+    "cues": [
+     "最も使われ",
+     "最多",
+     "ランキング",
+     "売れ筋",
+     "利用率"
     ]
    },
    {
@@ -1581,18 +1710,45 @@ export const DEFAULT_LEXICON: Lexicon = {
     "term": "一番お金がかかっている部分",
     "domains": [
      "economy"
+    ],
+    "cues": [
+     "値上げ",
+     "値下げ",
+     "無料",
+     "有料",
+     "料金",
+     "手数料",
+     "赤字",
+     "コスト削減",
+     "コスト増",
+     "費用",
+     "補助金",
+     "請求"
     ]
    },
    {
     "term": "一番遅いところ",
     "domains": [
      "time"
+    ],
+    "cues": [
+     "高速化",
+     "速度",
+     "時間短縮",
+     "時短"
     ]
    },
    {
     "term": "やり直しのきかない部分",
     "domains": [
      "rule"
+    ],
+    "cues": [
+     "取り消し",
+     "返金",
+     "失効",
+     "解約",
+     "削除"
     ]
    },
    {
@@ -1600,16 +1756,33 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "language",
      "ux"
-    ]
+    ],
+    "cues": [
+     "分かりにく",
+     "わかりにく",
+     "誤解",
+     "説明",
+     "規約",
+     "使い方",
+     "解説"
+    ],
+    "people": true
    },
    {
     "term": "誰も使っていない部分",
     "domains": [
      "ux"
+    ],
+    "cues": [
+     "使われない",
+     "使われず",
+     "利用低迷",
+     "活用できて",
+     "休眠"
     ]
    },
    {
-    "term": "誰が決めるか",
+    "term": "何かを変えるとき誰が決めるか",
     "domains": [
      "social",
      "rule"
@@ -1622,7 +1795,8 @@ export const DEFAULT_LEXICON: Lexicon = {
      "social",
      "economy"
     ],
-    "kind": "clause"
+    "kind": "clause",
+    "people": true
    },
    {
     "term": "誰が損をしているか",
@@ -1630,7 +1804,8 @@ export const DEFAULT_LEXICON: Lexicon = {
      "social",
      "economy"
     ],
-    "kind": "clause"
+    "kind": "clause",
+    "people": true
    },
    {
     "term": "何が一番よく壊れるか",
@@ -1644,7 +1819,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "domains": [
      "time"
     ],
-    "kind": "clause"
+    "kind": "clause",
+    "people": true
    },
    {
     "term": "なぜ二度手間になっているか",
@@ -1936,7 +2112,7 @@ export const DEFAULT_LEXICON: Lexicon = {
      "social"
     ],
     "aspects": [
-     "誰が決めるか"
+     "何かを変えるとき誰が決めるか"
     ]
    },
    {
@@ -1945,7 +2121,7 @@ export const DEFAULT_LEXICON: Lexicon = {
      "social"
     ],
     "aspects": [
-     "誰が決めるか",
+     "何かを変えるとき誰が決めるか",
      "何を諦めて今の形になったか"
     ]
    },
@@ -2539,16 +2715,6 @@ export const DEFAULT_LEXICON: Lexicon = {
      "city",
      "rule"
     ],
-    "how": "車両がショートカットして走行することを防ぐためわずかな段差を設ける",
-    "source": "https://ja.wikipedia.org/wiki/ラウンドアバウト",
-    "aspect": "境界"
-   },
-   {
-    "term": "ラウンドアバウト",
-    "domains": [
-     "city",
-     "rule"
-    ],
     "how": "交錯箇所を減らすことで、交差点内での衝突リスクを低下させる",
     "source": "https://ja.wikipedia.org/wiki/ラウンドアバウト",
     "aspect": "失敗したときの挙動"
@@ -2572,16 +2738,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     "how": "注文した品はどの客のものか分かるように、席を示す色や番号が表示された器に載せてレーン上を運ばれてくる",
     "source": "https://ja.wikipedia.org/wiki/回転寿司",
     "aspect": "名前"
-   },
-   {
-    "term": "手術",
-    "domains": [
-     "rule",
-     "physical"
-    ],
-    "how": "外来菌による感染を防ぐため、手術は無菌の領域を形成して行われる",
-    "source": "https://ja.wikipedia.org/wiki/手術",
-    "aspect": "境界"
    },
    {
     "term": "灌漑",
@@ -2634,16 +2790,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect": "一番お金がかかっている部分"
    },
    {
-    "term": "オルゴール",
-    "domains": [
-     "physical",
-     "creation"
-    ],
-    "how": "カードを変えることで演奏する曲を変えられる",
-    "source": "https://ja.wikipedia.org/wiki/オルゴール",
-    "aspect": "単位"
-   },
-   {
     "term": "シートベルト",
     "domains": [
      "physical",
@@ -2664,26 +2810,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     "aspect": "失敗したときの挙動"
    },
    {
-    "term": "ビール",
-    "domains": [
-     "food",
-     "time"
-    ],
-    "how": "発酵過程に入る前に麦芽の成長を止めるため、窯内で乾燥焙煎させる",
-    "source": "https://ja.wikipedia.org/wiki/ビール",
-    "aspect": "終わり方"
-   },
-   {
-    "term": "ボールペン",
-    "domains": [
-     "daily",
-     "physical"
-    ],
-    "how": "ばねでボールを押し出し、非筆記時に隙間を封じることでドライアップを防いでいる",
-    "source": "https://ja.wikipedia.org/wiki/ボールペン",
-    "aspect": "終わり方"
-   },
-   {
     "term": "マークシート",
     "domains": [
      "information",
@@ -2692,26 +2818,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     "how": "読み取り時の光の乱反射による誤読を防ぐために白色度の低い紙が用いられる",
     "source": "https://ja.wikipedia.org/wiki/マークシート",
     "aspect": "失敗したときの挙動"
-   },
-   {
-    "term": "ミシン",
-    "domains": [
-     "physical",
-     "creation"
-    ],
-    "how": "一つ前の縫い目のループの中に次の縫い目のループを通すことにより、糸の抜けを阻止する",
-    "source": "https://ja.wikipedia.org/wiki/ミシン",
-    "aspect": "順番"
-   },
-   {
-    "term": "ヴァイオリン",
-    "domains": [
-     "creation",
-     "physical"
-    ],
-    "how": "経年の歪みを防ぐため、予め長期間天然乾燥される",
-    "source": "https://ja.wikipedia.org/wiki/ヴァイオリン",
-    "aspect": "初期状態"
    },
    {
     "term": "人工呼吸器",
@@ -2732,16 +2838,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     "how": "可動部を減らすことで製造コストを削減し、耐久性も向上させた",
     "source": "https://ja.wikipedia.org/wiki/人工呼吸器",
     "aspect": "一番お金がかかっている部分"
-   },
-   {
-    "term": "体温計",
-    "domains": [
-     "daily",
-     "information"
-    ],
-    "how": "接触による感染症を防ぐために、5cmほど離れた場所から測定することもある",
-    "source": "https://ja.wikipedia.org/wiki/体温計",
-    "aspect": "境界"
    },
    {
     "term": "印鑑",
@@ -2791,26 +2887,6 @@ export const DEFAULT_LEXICON: Lexicon = {
     ],
     "how": "皮膚に接触する際に冷たくないように、ゴムのリングが金属製の円形部を囲んでいるものが多い",
     "source": "https://ja.wikipedia.org/wiki/聴診器",
-    "aspect": "入り口"
-   },
-   {
-    "term": "落語",
-    "domains": [
-     "culture",
-     "communication"
-    ],
-    "how": "視線や体勢の角度を変えることで、登場人物の間の遠近や位置関係を表現することもできる",
-    "source": "https://ja.wikipedia.org/wiki/落語",
-    "aspect": "見た目"
-   },
-   {
-    "term": "道の駅",
-    "domains": [
-     "city",
-     "space"
-    ],
-    "how": "無料区間の高速道路のインターチェンジに隣接して設置することで、SA/PAの役割も果たす",
-    "source": "https://ja.wikipedia.org/wiki/道の駅",
     "aspect": "入り口"
    },
    {
@@ -2873,6 +2949,43 @@ export const DEFAULT_LEXICON: Lexicon = {
   "夢想",
   "逆説"
  ],
+ "people": {
+  "endings": [
+   "者",
+   "客",
+   "会員",
+   "店員",
+   "社員",
+   "委員",
+   "職員",
+   "部員",
+   "隊員",
+   "議員",
+   "従業員",
+   "全員",
+   "学生",
+   "受講生",
+   "先生",
+   "担当",
+   "家族",
+   "友人",
+   "友だち",
+   "新人",
+   "個人",
+   "本人",
+   "他人",
+   "職人",
+   "常連",
+   "お客さん",
+   "お客様"
+  ],
+  "except": [
+   "集客",
+   "接客",
+   "前者",
+   "後者"
+  ]
+ },
  "templates": [
   {
    "id": "swap_aspect",
@@ -2884,7 +2997,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "probe"
    ],
    "text": "{material}の{aspect}を{operation_v}。まず{probe}。",
-   "weight": 0.2
+   "weight": 0.05
   },
   {
    "id": "borrow_from",
@@ -2917,8 +3030,7 @@ export const DEFAULT_LEXICON: Lexicon = {
     "mechanism",
     "probe"
    ],
-   "text": "{mechanism_how}（{mechanism}）。{material}の{mechanism_aspect}で同じことをするなら、何が要るか。まず{probe}。",
-   "weight": 3
+   "text": "{mechanism_how}（{mechanism}）。{material}の{mechanism_aspect}で同じことをするなら、何が要るか。まず{probe}。"
   },
   {
    "id": "news_link",
@@ -2926,10 +3038,33 @@ export const DEFAULT_LEXICON: Lexicon = {
    "needs": [
     "material",
     "finding",
+    "aspect",
+    "probe"
+   ],
+   "text": "「{finding}」という話がある。こちらの{material}の{aspect}は、今のままでよいか。まず{probe}。"
+  },
+  {
+   "id": "news_move",
+   "tone": "proposal",
+   "needs": [
+    "material",
+    "finding",
+    "aspect",
+    "move"
+   ],
+   "text": "「{finding}」という話がある。これを機に、こちらの{material}の{aspect}を変える。{move}。"
+  },
+  {
+   "id": "news_borrow",
+   "tone": "proposal",
+   "needs": [
+    "material",
+    "finding",
+    "concept_a",
     "aspect"
    ],
-   "text": "「{finding}」という話がある。{material}の{aspect}に引き寄せると、何を変えられるか。",
-   "weight": 3
+   "text": "「{finding}」という話がある。こちらの{material}の{aspect}には、{concept_a}のやり方を持ち込む。{concept_how}。",
+   "weight": 2
   },
   {
    "id": "constrained_rebuild",
@@ -2974,17 +3109,6 @@ export const DEFAULT_LEXICON: Lexicon = {
    ],
    "text": "{material}の{aspect}だけを極端にする。{operation}くらいまで。",
    "weight": 0.05
-  },
-  {
-   "id": "two_materials",
-   "tone": "proposal",
-   "needs": [
-    "material",
-    "concept_a",
-    "aspect"
-   ],
-   "text": "{material}と{concept_a}は、{aspect}だけ見れば同じではないか。",
-   "weight": 0.1
   },
   {
    "id": "for_one_person",

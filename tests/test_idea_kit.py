@@ -28,13 +28,22 @@ RSS = (
 ).encode()
 
 
+#: 「直す」段の答え。案に合わせて、根拠と最初の一手も書き直してくる。
+REVISED = (
+    "弱いところ: 続かない\n"
+    "直した案: 通知を一日一回にまとめ、件数を件名に出す。\n"
+    "根拠: 件数が分かれば開かずに済む\n"
+    "最初の一手: 昨日の通知の件数を 1 日ぶん数える"
+)
+
+
 def fake_local(prompts):
     def llm(system, prompt):
         prompts.append(prompt)
         if "番号だけ" in prompt:
             return "1"
         if "直した案" in prompt:
-            return "弱いところ: x\n直した案: 通知を一日一回にまとめ、件数を件名に出す。"
+            return REVISED
         return (
             f"案: 通知を一日一回の便にまとめる（{len(prompts)}）\n"
             "根拠: 外の話\n最初の一手: まず通知の記録を数える"
@@ -112,7 +121,7 @@ def test_offline_keeps_working_with_what_was_kept(tmp_path):
     cut = Ideas(tmp_path / "s.json", fetch=offline)
     r = cut.refresh(["https://example.com/feed", "http://example.com/plain"])
     assert r["kept"] == 0 and len(r["errors"]) == 2
-    assert any(cut.next()["template_id"] == "news_link" for _ in range(100))
+    assert any(cut.next()["template_id"].startswith("news_") for _ in range(100))
 
 
 def test_think_uses_the_tools_local_llm_and_hands_over_the_outside():
@@ -245,7 +254,7 @@ def test_freshness_reread_rebuild_and_old_findings(tmp_path):
     assert STALE_HOURS <= 3
     clock[0] += (FINDING_HOURS + 1) * 3600
     ideas.fill()
-    assert all(ideas.next()["template_id"] != "news_link" for _ in range(60))
+    assert not any(ideas.next()["template_id"].startswith("news_") for _ in range(60))
 
 
 def test_stock_is_topped_up_after_any_choice_or_rejection(tmp_path):
@@ -318,3 +327,29 @@ def test_vendor_can_ship_the_lexicon_as_json_or_drop_words(tmp_path):
     assert done.returncode == 0, done.stderr
     text = (tool / "vendor" / "idea_kit" / "lexicon.json").read_text(encoding="utf-8")
     assert "地図" not in text and "印" not in text
+
+
+def test_a_falling_server_is_skipped():
+    def down(system, prompt):
+        raise RuntimeError("落ちた")
+
+    assert connectors.first(down, lambda system, prompt: "答え")("s", "p") == "答え"
+
+
+def test_the_news_is_read_the_same_way_as_in_ideaman():
+    """外の話の側面と、人かどうかの読み方が、本体と同じであること。"""
+    from idea_kit import engine
+
+    from ideaman.engine.combinator import read_aspects
+    from ideaman.engine.lexicon import default_lexicon
+
+    lex, core = engine.lexicon(), default_lexicon()
+    for material, title, summary in (
+        ("通知", "通信障害で通知が届かない", ""),
+        ("参加者", "参加者の録音の保存を禁止", ""),
+        ("通知", "ある会社の話", "手数料を値上げした"),
+        ("集客", "集客のデザイン刷新", ""),
+        ("通知", "ある会社の話", ""),
+    ):
+        mine = engine.read_aspects(lex, {"material": material, "title": title, "summary": summary})
+        assert mine == read_aspects(core, (material, title, "", summary)), title

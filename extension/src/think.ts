@@ -88,12 +88,12 @@ function expandPrompt(context: string, sketch: string, material: string | undefi
 }
 
 /** 3 行の答えを読む。読めなければ null。 */
-export function parseExpansion(reply: string): { idea: string; why: string; firstStep: string } | null {
+export function parseExpansion(reply: string, ideaLabel = '案'): { idea: string; why: string; firstStep: string } | null {
   const get = (label: string) => {
     const m = reply.match(new RegExp(`${label}\\s*[:：]\\s*(.+)`));
     return m ? (m[1] as string).trim().replace(/^[「『]|[」』]$/g, '') : '';
   };
-  const idea = get('案');
+  const idea = get(ideaLabel);
   const why = get('根拠');
   const firstStep = get('最初の一手');
   return idea && why && firstStep ? { idea, why, firstStep } : null;
@@ -139,9 +139,12 @@ function revisePrompt(context: string, d: Draft): string {
 
 案: ${d.idea}
 
-この案のいちばん弱いところを一言で言い、それを直した案を 1 文で書いてください。次の 2 行だけで答えます。
+この案のいちばん弱いところを一言で言い、それを直した案を 1 文で書いてください。
+根拠と最初の一手も、直した案に合わせて書き直します。次の 4 行だけで答えます。
 弱いところ: （一言）
-直した案: （1 文）`;
+直した案: （1 文）
+根拠: （1 文）
+最初の一手: （1 文。明日 30 分でできること）`;
 }
 
 function appScore(d: Draft): number {
@@ -206,11 +209,13 @@ export async function think(input: ThinkInput): Promise<Thought> {
   // 6. 直す（通らなければ直す前のまま）
   const reply = await ask(input.complete, revisePrompt(brief(input, chosen.seed), chosen));
   calls++;
-  const revised = reply?.match(/直した案\s*[:：]\s*(.+)/)?.[1]?.trim();
+  // 案だけ差し替えると、根拠と最初の一手が直す前の案のまま残り、話が食い違う。
+  // そろって返ったときだけ直し、欠けていたら直す前の一式のままにする。
+  // 元の案を写してから答える AI がいるので、読むのは「直した案」の行だけ。
+  const revised = reply ? parseExpansion(reply, '直した案') : null;
   if (revised) {
     const others = kept.filter((k) => k !== chosen);
-    const fail = inspect({ idea: revised, why: chosen.why ?? '', firstStep: chosen.firstStep ?? '' }, chosen.seed.slots.material, others);
-    if (!fail) chosen.idea = revised;
+    if (!inspect(revised, chosen.seed.slots.material, others)) Object.assign(chosen, revised);
   }
 
   return {

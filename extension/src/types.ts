@@ -10,6 +10,10 @@ export interface Term {
   aspect?: string;
   /** その語が効く側面。空なら、どの側面とも組める。 */
   aspects?: string[];
+  /** aspects でだけ使う。外の話の題にあれば、この側面の話だと読む語。 */
+  cues?: string[];
+  /** aspects でだけ使う。材料が人のときにも使える側面か。 */
+  people?: boolean;
 }
 
 export interface Template {
@@ -28,6 +32,8 @@ export interface Lexicon {
   from?: string;
   pools: Record<string, Term[]>;
   moods: string[];
+  /** 材料が人だと見る語尾と、語尾が同じでも人ではない語。 */
+  people?: { endings: string[]; except: string[] };
   templates: Template[];
 }
 

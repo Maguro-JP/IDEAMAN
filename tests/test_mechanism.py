@@ -539,3 +539,20 @@ def test_only_https_references_are_exposed(tmp_path):
         assert store.get(idea.id).reference == ""
     finally:
         store.close()
+
+
+def test_every_description_of_the_same_thing_is_used():
+    """同じ名前で説明の違う仕組みがある。名前から引き直して先頭ばかり出さないこと。"""
+    from ideaman.engine.combinator import combine
+    from ideaman.engine.lexicon import default_lexicon
+
+    lexicon = default_lexicon()
+    want = {t.how for t in lexicon.pool("mechanisms")}
+    terms = [t.term for t in lexicon.pool("mechanisms")]
+    assert len(set(terms)) < len(terms), "同じ名前の仕組みが無い（この試験が空振りする）"
+    got = {
+        s.slots["mechanism_how"]
+        for s in (combine(materials=["通知"], seed=seed) for seed in range(6000))
+        if "mechanism_how" in s.slots
+    }
+    assert got == want

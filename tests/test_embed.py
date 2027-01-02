@@ -6,7 +6,7 @@ import textwrap
 
 import pytest
 
-from ideaman import llm
+from ideaman import llm, tools
 from ideaman.embed import HOST_BACKEND, Ideaman, IdeamanError
 
 
@@ -91,3 +91,73 @@ def test_embedding_needs_no_web_framework(tmp_path):
     )
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip()
+
+
+def test_two_of_them_keep_their_own_ai(tmp_path):
+    """2 つ持つ道具で、AI が混ざらず、片方を閉じてももう片方の AI が残ること。"""
+    asked = []
+
+    def host(name):
+        return lambda system, prompt: asked.append(name)
+
+    one = Ideaman(tmp_path / "1.db", complete=host("one"))
+    two = Ideaman(tmp_path / "2.db", complete=host("two"))
+    for x in (one, two):
+        x.theme("予約", ["通知", "締切", "在庫"])
+    one.think(2)
+    assert set(asked) == {"one"}
+    asked.clear()
+    two.think(2)
+    assert set(asked) == {"two"}
+    asked.clear()
+    two.close()
+    one.think(2)
+    assert set(asked) == {"one"}
+    one.close()
+    assert not [n for n in llm.BACKENDS if n.startswith(HOST_BACKEND)]
+
+
+def test_a_string_of_materials_is_refused(tmp_path):
+    """文字列で渡すと 1 文字ずつに割れ、材料 0 件のまま成功が返っていた。"""
+    with Ideaman(tmp_path / "e.db") as ideaman:
+        with pytest.raises(IdeamanError, match="並び"):
+            ideaman.theme("予約", "通知、締切")
+        with pytest.raises(IdeamanError):
+            ideaman._call(tools.register_theme, "予約", ["通知"], None, str(tmp_path / "無い"))
+        assert ideaman.themes() == [], "失敗と返したのに、テーマが残った"
+
+
+def test_the_total_and_the_search_are_not_cut_short(tmp_path):
+    with Ideaman(tmp_path / "e.db") as ideaman:
+        ideaman.theme("予約", ["通知", "締切", "在庫"])
+        ideaman.idea()
+        ideaman.store.conn.executemany(
+            "INSERT INTO ideas (text, template_id, tone, mood, seed_json, source, created_at) "
+            "SELECT ?, template_id, tone, mood, seed_json, source, created_at FROM ideas LIMIT 1",
+            [(f"案 {i}",) for i in range(250)],
+        )
+        assert ideaman.status()["total"] > 250
+        assert ideaman.ideas("%") == [] and ideaman.ideas("_") == []
+        assert len(ideaman.ideas("案 24")) == 11
+
+
+def test_an_ai_is_not_lent_to_another(tmp_path, monkeypatch):
+    """AI を渡していないほうの材料が、別の持ち主の AI に送られないこと。"""
+    monkeypatch.setenv("IDEAMAN_LLM", "off")
+    asked = []
+    owner = Ideaman(tmp_path / "1.db", complete=lambda s, p: asked.append(p))
+    with owner, Ideaman(tmp_path / "2.db") as other:
+        other.theme("秘密", ["通知", "締切", "在庫"])
+        assert other.think(2)["text"]
+    assert asked == []
+
+
+def test_closing_does_not_undo_the_choice_of_the_tool(tmp_path):
+    one = Ideaman(tmp_path / "1.db", complete=lambda s, p: None)
+    llm.register("mine", available=lambda: True, complete=lambda s, p, **_: "答え")
+    try:
+        llm.use_only("mine")
+        one.close()
+        assert llm.only() == "mine"
+    finally:
+        llm.unregister("mine")

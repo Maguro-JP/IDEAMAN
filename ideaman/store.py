@@ -259,6 +259,11 @@ def _row_to_idea(row: sqlite3.Row) -> Idea:
 MAX_DELIVERY_ATTEMPTS = 10
 
 
+def _like_literal(text: str) -> str:
+    """LIKE の模様として読まれる文字（`%` `_`）を、ただの文字にする。"""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 class Store:
     """アイデアの保管庫。
 
@@ -543,9 +548,7 @@ class Store:
         """
         # **LIKE の模様として読まれる文字は逃がす。** `%` や `_` を含む
         # 語をそのまま埋めると、意図より広い在庫が落ちる。
-        escaped = (
-            term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        )
+        escaped = _like_literal(term)
         cur = self.conn.execute(
             "UPDATE ideas SET verdict = 'kept' "
             "WHERE state = 'unseen' AND verdict = 'chosen' "
@@ -1055,6 +1058,10 @@ class Store:
         ).fetchone()
         return row["n"]
 
+    def idea_count(self) -> int:
+        """これまでに作った案の総数。"""
+        return self.conn.execute("SELECT COUNT(*) AS n FROM ideas").fetchone()["n"]
+
     def unjudged(self) -> list[Idea]:
         """まだ判定していないもの（＝連鎖が閉じていない独り言）。"""
         rows = self.conn.execute(
@@ -1161,9 +1168,9 @@ class Store:
             rows = self.conn.execute(
                 "SELECT i.*, COALESCE(SUM(r.score), 0) AS score "
                 "FROM ideas i LEFT JOIN ratings r ON r.idea_id = i.id "
-                "WHERE i.text LIKE ? GROUP BY i.id "
+                "WHERE i.text LIKE ? ESCAPE '\\' GROUP BY i.id "
                 "ORDER BY score DESC, i.id DESC LIMIT ?",
-                (f"%{query}%", limit),
+                (f"%{_like_literal(query)}%", limit),
             ).fetchall()
         else:
             rows = self.conn.execute(

@@ -34,6 +34,9 @@ log = logging.getLogger(__name__)
 #: 組み込み先の AI を登録するときの名前。
 HOST_BACKEND = "host"
 
+#: いま開いている `Ideaman` が登録した AI の名前（作った順）。
+_LIVE: list[str] = []
+
 Complete = Callable[[str, str], "str | None"]
 
 
@@ -46,7 +49,7 @@ class Ideaman:
 
     def __init__(self, db: Path | str | None = None, *, complete: Complete | None = None) -> None:
         self.store = Store(db)
-        self._owns_backend = False
+        self._backend: str | None = None
         if complete is not None:
             self._plug(complete)
 
@@ -60,12 +63,29 @@ class Ideaman:
                 return None
             return text if isinstance(text, str) and text.strip() else None
 
-        llm.register(HOST_BACKEND, available=lambda: True, complete=ask)
-        llm.use_only(HOST_BACKEND)
-        self._owns_backend = True
+        # 名前は 1 つずつ分ける。同じ名前だと、片方を閉じたときに、もう片方の
+        # AI まで外れる。
+        name, n = HOST_BACKEND, 2
+        while name in llm.BACKENDS:
+            name, n = f"{HOST_BACKEND}-{n}", n + 1
+        llm.register(name, available=lambda: True, complete=ask)
+        llm.use_only(name)
+        self._backend = name
+        _LIVE.append(name)
+
+    def _speaker(self) -> str | None:
+        """この呼び出しで使う AI の名前。
+
+        自分の AI があればそれ。無ければ、ほかの `Ideaman` が渡された AI は
+        使わない（持ち主の違う AI に、こちらの材料を送らない）。
+        """
+        if self._backend is not None:
+            return self._backend
+        return llm.CONFIGURED if llm.only() in _LIVE else None
 
     def _call(self, fn: Callable[..., str], *args: Any, **kwargs: Any) -> dict[str, Any]:
-        data = json.loads(fn(self.store, *args, **kwargs))
+        with llm.scoped(self._speaker()):
+            data = json.loads(fn(self.store, *args, **kwargs))
         if isinstance(data, dict) and set(data) == {"error"}:
             raise IdeamanError(data["error"])
         return data
@@ -74,7 +94,7 @@ class Ideaman:
         self, name: str, materials: Sequence[str] = (), note: str | None = None
     ) -> dict[str, Any]:
         """いま取り組んでいることと、その部品の名前を教える。"""
-        return self._call(tools.register_theme, name, list(materials), note)
+        return self._call(tools.register_theme, name, materials, note)
 
     def idea(self, domain: str | None = None) -> dict[str, Any]:
         """溜まっている考えを 1 つ受け取る。無ければその場で考える。"""
@@ -108,7 +128,8 @@ class Ideaman:
         """
         from . import observe
 
-        report = observe.observe(self.store, force=force)
+        with llm.scoped(self._speaker()):
+            report = observe.observe(self.store, force=force)
         return {
             "read": report.read,
             "learned": [term for _, term in report.learned],
@@ -124,9 +145,15 @@ class Ideaman:
         return self._call(tools.stock_status)
 
     def close(self) -> None:
-        if self._owns_backend:
-            llm.unregister(HOST_BACKEND)
-            self._owns_backend = False
+        if self._backend is not None:
+            chosen = llm.only() == self._backend
+            llm.unregister(self._backend)
+            _LIVE.remove(self._backend)
+            self._backend = None
+            # 自分の AI が選ばれていたときだけ、まだ開いているものに戻す。
+            # 道具の側が選び直していたら、触らない。
+            if chosen and _LIVE:
+                llm.use_only(_LIVE[-1])
         self.store.close()
 
     def __enter__(self) -> Ideaman:

@@ -147,3 +147,17 @@ def test_available_is_true_when_one_backend_works(monkeypatch, fake_backends):
     fake_backends["local"]["on"] = False
     fake_backends["anthropic"]["on"] = True
     assert llm.available()
+
+
+def test_one_falling_ai_does_not_close_the_window(monkeypatch):
+    """登録した AI が例外を出しても、次の AI を試すこと。"""
+
+    def down(system, prompt, **_):
+        raise RuntimeError("落ちた")
+
+    monkeypatch.setitem(llm.BACKENDS, "down", {"available": lambda: True, "complete": down})
+    monkeypatch.setitem(
+        llm.BACKENDS, "up", {"available": lambda: True, "complete": lambda s, p, **_: "答え"}
+    )
+    monkeypatch.setattr(llm, "_order", lambda: ["down", "up"])
+    assert llm.complete("s", "p") == "答え"

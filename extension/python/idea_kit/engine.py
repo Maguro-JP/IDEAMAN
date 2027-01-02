@@ -62,6 +62,29 @@ def _speaks_to(terms, allowed):
     return kept or list(terms)
 
 
+def is_people(lex: dict, material: str) -> bool:
+    """材料が人を指す語か。語の終わりで見る。"""
+    people = lex.get("people") or {}
+    return material.endswith(tuple(people.get("endings") or ())) and not material.endswith(
+        tuple(people.get("except") or ())
+    )
+
+
+def read_aspects(lex: dict, finding: dict) -> set[str]:
+    """外の話が、どの側面の話かを読む。題で読めなければ要約を見る。読めなければ空。"""
+    material = finding["material"]
+    people = is_people(lex, material)
+    for text in (finding["title"], finding.get("summary")):
+        rest = (text or "").replace(material, " ")
+        hit = {
+            t["term"] for t in lex["pools"].get("aspects", [])
+            if (t.get("people") or not people) and any(c in rest for c in t.get("cues") or ())
+        }
+        if hit:
+            return hit
+    return set()
+
+
 def _pool_for(lex, slot):
     pool = lex["pools"].get(SLOT_TO_POOL.get(slot, ""), [])
     kind = SLOT_KINDS.get(slot)
@@ -71,13 +94,14 @@ def _pool_for(lex, slot):
 
 
 def combine(materials=(), findings=(), weights=None, seed=None, lex=None) -> dict:
-    """種を 1 つ作る。findings は {material, title, url} の並び。"""
+    """種を 1 つ作る。findings は {material, title, url, summary} の並び。"""
     lex = lex or lexicon()
     materials = list(dict.fromkeys(m for m in materials if m))
     weights = weights or {}
     seed = random.randrange(2**31) if seed is None else seed
     rng = random.Random(seed)
     findings = [f for f in findings if f.get("material") in materials]
+    readable = [f for f in findings if read_aspects(lex, f)]
     has_mech = bool(lex["pools"].get("mechanisms"))
 
     def fits(t):
@@ -86,7 +110,10 @@ def combine(materials=(), findings=(), weights=None, seed=None, lex=None) -> dic
             return False
         if "mechanism" in needs and not has_mech:
             return False
-        if "finding" in needs and not findings:
+        # 側面を読めない話しか無いときは、問いの型だけにする。
+        if "finding" in needs and not (
+            readable or (findings and t["tone"] == "question")
+        ):
             return False
         return all(n in SPECIAL or n in SLOT_TO_POOL for n in needs)
 
@@ -97,8 +124,11 @@ def combine(materials=(), findings=(), weights=None, seed=None, lex=None) -> dic
     slots: dict[str, str] = {}
     terms: list[tuple[str, str]] = []
     novelty = 0.5
+    about: set[str] = set()
     if "finding" in template["needs"]:
-        f = findings[min(rng.randrange(len(findings)), rng.randrange(len(findings)))]
+        usable = findings if template["tone"] == "question" else readable
+        f = usable[min(rng.randrange(len(usable)), rng.randrange(len(usable)))]
+        about = read_aspects(lex, f)
         slots["finding"] = f["title"]
         if f.get("url"):
             slots["finding_url"] = f["url"]
@@ -113,12 +143,17 @@ def combine(materials=(), findings=(), weights=None, seed=None, lex=None) -> dic
     # 選ばれるたびに、その語が効く側面へ狭める。
     aspect_slot = next((s for s in template["needs"] if s in ASPECT_SLOTS), None)
     allowed: set[str] = set()
+    people = is_people(lex, slots.get("material", ""))
+    fits_people = {t["term"] for t in lex["pools"].get("aspects", []) if t.get("people")}
     if aspect_slot:
         only = template.get("aspects")
         allowed = {
             t["term"] for t in _without(_pool_for(lex, aspect_slot), avoid)
             if not only or t["term"] in only
         }
+        if people:
+            allowed = allowed & fits_people or allowed
+        allowed = allowed & about or allowed
 
     def narrow(term):
         nonlocal allowed
@@ -157,6 +192,8 @@ def combine(materials=(), findings=(), weights=None, seed=None, lex=None) -> dic
         pool = _without(_pool_for(lex, slot), avoid)
         if slot == aspect_slot:
             pool = [t for t in pool if t["term"] in allowed] or pool
+        elif slot == "mechanism" and people:
+            pool = [t for t in pool if t.get("aspect") in fits_people] or pool
         elif allowed:
             pool = _speaks_to(pool, allowed)
         chosen = _weighted(rng, pool, weights)
@@ -192,5 +229,11 @@ def render(seed: dict, lex=None) -> str:
 
 
 def signature(seed: dict) -> str:
-    parts = sorted(f"{p}:{t}" for p, t in seed["terms"] if p != "probes")
+    # 仕組みは、同じ名前でも説明が違えば別の発想。
+    how = seed["slots"].get("mechanism_how", "")
+    parts = sorted(
+        f"{p}:{t}:{how}" if p == "mechanisms" else f"{p}:{t}"
+        for p, t in seed["terms"]
+        if p != "probes"
+    )
     return seed["template_id"] + "|" + "|".join(parts)
