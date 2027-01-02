@@ -196,6 +196,9 @@ def test_an_empty_field_is_not_filled_with_the_next_line():
 
     t = think.think(empty, materials=["通知"], drafts=2, seed=1)
     assert "件名" not in t.text and "解約が減った" in t.why
+    bold = "**案:** 通知を束ねる\n**根拠:** a\n**最初の一手:** b"
+    assert think.parse_expansion(bold) == ("通知を束ねる", "a", "b")
+    assert think.parse_expansion(bold.replace("通知を束ねる", "")) is None
     for head in ("", "  ", "- ", "5. ", "**"):
         assert think.parse_expansion(f"案:\n{head}根拠: a\n最初の一手: b") is None, head
     assert think.parse_expansion("案:\n通知を束ねる\n根拠: a\n最初の一手: b")[0] == "通知を束ねる"

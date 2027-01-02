@@ -386,6 +386,17 @@ class Store:
                 "UPDATE ideas SET seed_json = replace(seed_json, ?, ?) WHERE instr(seed_json, ?)",
                 (was, now, was),
             )
+            self.conn.execute(
+                "UPDATE ideas SET signature = replace(signature, ?, ?) WHERE instr(signature, ?)",
+                (f"aspects:{old}", f"aspects:{new}", f"aspects:{old}"),
+            )
+        # 外の話の案の署名に、話の題を足す。足さないと、前に作った案が既出にならない。
+        self.conn.execute(
+            "UPDATE ideas SET signature = signature || '|findings:' || "
+            "json_extract(seed_json, '$.slots.finding') "
+            "WHERE template_id LIKE 'news%' AND instr(signature, '|findings:') = 0 "
+            "AND json_valid(seed_json) AND json_extract(seed_json, '$.slots.finding') <> ''"
+        )
         self.conn.commit()
 
     def close(self) -> None:

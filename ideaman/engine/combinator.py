@@ -425,6 +425,7 @@ def combine(
     # 見れば同じではないか」「待ち時間を作り直すとしたら、待ち時間はどうなるか」
     # が出る（3000件中32件で実際に出ていた）。
     about: set[str] = set()
+    for_people = {t.term for t in lexicon.pool("aspects") if t.people}
     if finding is not None:
         # 材料は、その話が触れている語にする。
         material, title, url = finding[:3]
@@ -435,8 +436,17 @@ def combine(
         used.append(("materials", material))
     elif "material" in template.needs:
         kept = take_carried("materials")
+        # 側面だけを引き継いだときは、その側面が使える材料から引く。
+        fits = [
+            m
+            for m in materials
+            if all(
+                not _repeats(a, m) and (a in for_people or not lexicon.is_people(m))
+                for a in carried.get("aspects", ())
+            )
+        ]
         chosen = kept or _weighted_choice(
-            rng, tuple(Term(term=m) for m in materials), weights
+            rng, tuple(Term(term=m) for m in fits or materials), weights
         ).term
         slots["material"] = chosen
         used.append(("materials", chosen))
@@ -446,7 +456,6 @@ def combine(
     # 集合を持ち回り、概念や制約が選ばれるたびに、その語が効く側面へ狭める。
     aspect_slot = next((s for s in template.needs if s in ASPECT_SLOTS), None)
     people = lexicon.is_people(slots.get("material", ""))
-    fits_people = {t.term for t in lexicon.pool("aspects") if t.people}
     allowed: set[str] = set()
     carried_aspect: str | None = None
     if aspect_slot:
@@ -457,7 +466,7 @@ def combine(
             and not _repeats(t.term, slots.get("material", ""))
         }
         if people:
-            allowed = allowed & fits_people or allowed
+            allowed = allowed & for_people or allowed
         allowed = allowed & about or allowed
         # 引き継いだ側面があれば、それを先に決める（連鎖は主題を掘るもの）。
         kept = take_carried("aspects")
@@ -549,7 +558,7 @@ def combine(
             whole = tuple(
                 t
                 for t in whole
-                if (not people or t.aspect in fits_people)
+                if (not people or t.aspect in for_people)
                 and not _repeats(t.aspect, slots.get("material", ""))
             ) or whole
         elif allowed:

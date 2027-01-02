@@ -145,6 +145,7 @@ templates:
     text: "{material}で{aspect_q}。まず{probe}。"
 
   - id: question_absence
+    weight: 0.5
     tone: question
     needs: [material, concept_a, aspect]
     text: "{concept_how}（{concept_a}）。{material}の{aspect}に、これに当たるものはあるか。"

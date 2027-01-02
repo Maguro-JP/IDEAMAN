@@ -553,3 +553,26 @@ def test_an_old_idea_is_rated_under_the_new_name(tmp_path):
     again = Store(path)
     assert again.terms_of(made.id) == (("aspects", "何かを変えるとき誰が決めるか"),)
     again.close()
+
+
+def test_ideas_made_before_the_update_still_count_as_seen(tmp_path):
+    """署名の形を変えても、前に作った案が既出のまま残ること。"""
+    found = [("通知", "通知が届かない障害が発生", "u")]
+    news = next(
+        s
+        for s in (combine(seed=n, materials=["通知"], findings=found) for n in range(500))
+        if "finding" in s.slots
+    )
+    path = tmp_path / "old.db"
+    first = Store(path)
+    made = first.save(news, "文", "engine")
+    first.conn.execute(
+        "UPDATE ideas SET signature = ? WHERE id = ?",
+        (news.signature.split("|findings:")[0], made.id),
+    )
+    first.conn.commit()
+    first.close()
+    for _ in range(2):  # 2 回開いても、二重に足さない
+        again = Store(path)
+        assert again.signature_exists(news.signature)
+        again.close()

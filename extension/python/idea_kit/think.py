@@ -108,7 +108,7 @@ def _expand_prompt(context: str, sketch: str, material: str | None) -> str:
 
 
 #: 答えの欄の見出しの後ろ。中身は次の行に書かれていてもよいが、その行が別の欄の
-#: 見出し（字下げ、箇条書き、太字も）なら、欄は空だと読む。
+#: 見出し（字下げや箇条書きも）なら、欄は空だと読む。太字の印は、先に外す。
 _VALUE = (
     r"\s*[:：][^\S\n]*(?:\n\s*(?=\S)(?![-*・#\d.\s]*"
     r"(?:弱いところ|直した案|主語|対象|案|根拠|良くなる点|最初の一手)[\s*]*[:：]))?(\S.*)"
@@ -117,7 +117,7 @@ _VALUE = (
 
 def parse_expansion(reply: str, label: str = "案") -> tuple[str, str, str] | None:
     def get(label: str) -> str:
-        m = re.search(rf"{label}{_VALUE}", reply)
+        m = re.search(rf"{label}{_VALUE}", reply.replace("**", ""))
         return m.group(1).strip().strip("「」『』") if m else ""
 
     idea, why, step = get(label), get("根拠"), get("最初の一手")

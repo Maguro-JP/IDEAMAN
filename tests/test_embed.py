@@ -188,6 +188,11 @@ def test_the_choice_made_before_opening_comes_back(tmp_path):
         with Ideaman(tmp_path / "1.db", complete=lambda s, p: None):
             pass
         assert llm.only() == "mine"
+        with Ideaman(tmp_path / "2.db", complete=lambda s, p: None):
+            llm.use_only("mine")
+            with Ideaman(tmp_path / "3.db", complete=lambda s, p: None):
+                pass
+            assert llm.only() == "mine"
     finally:
         llm.unregister("mine")
 

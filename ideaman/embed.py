@@ -60,6 +60,8 @@ class Ideaman:
     def __init__(self, db: Path | str | None = None, *, complete: Complete | None = None) -> None:
         self.store = Store(db)
         self._backend: str | None = None
+        #: 開いたときに選ばれていた AI。閉じるときに戻す。
+        self._prior: str | None = None
         if complete is not None:
             self._plug(complete)
 
@@ -78,8 +80,9 @@ class Ideaman:
         global _BEFORE
         with _NAMING:
             name = f"{HOST_BACKEND}-{next(_NUMBER)}"
-            if llm.only() not in _LIVE:
-                _BEFORE = llm.only()
+            self._prior = llm.only()
+            if self._prior not in _LIVE:
+                _BEFORE = self._prior
             llm.register(name, available=lambda: True, complete=ask)
             llm.use_only(name)
             self._backend = name
@@ -95,7 +98,9 @@ class Ideaman:
             return self._backend
         # 始めたときの選択に固定する。固定しないと、考えている途中で開いた
         # ほかの `Ideaman` の AI に、残りの材料が送られる。
-        chosen = _BEFORE if llm.only() in _LIVE else llm.only()
+        with _NAMING:
+            now = llm.only()
+            chosen = _BEFORE if now in _LIVE else now
         return chosen if chosen in llm.BACKENDS else llm.CONFIGURED
 
     def _call(self, fn: Callable[..., str], *args: Any, **kwargs: Any) -> dict[str, Any]:
@@ -167,11 +172,12 @@ class Ideaman:
                 chosen = llm.only() == self._backend
                 llm.unregister(self._backend)
                 _LIVE.remove(self._backend)
-                # 自分の AI が選ばれていたときだけ、まだ開いているものか、開く前の
-                # 選択に戻す。道具の側が選び直していたら、触らない。
+                # 自分の AI が選ばれていたときだけ、開く前の選択に戻す。それがもう
+                # 閉じていれば、まだ開いているものにする。道具の側が選び直して
+                # いたら、触らない。
                 if chosen:
-                    before = _BEFORE if _BEFORE in llm.BACKENDS else None
-                    llm.use_only(_LIVE[-1] if _LIVE else before)
+                    back = (self._prior, *reversed(_LIVE), _BEFORE)
+                    llm.use_only(next((n for n in back if n in llm.BACKENDS), None))
                 # `_backend` は残す。考えている途中の呼び出しが、ほかの AI に流れない。
         self.store.close()
 

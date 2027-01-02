@@ -3237,7 +3237,8 @@ export const DEFAULT_LEXICON: Lexicon = {
     "concept_a",
     "aspect"
    ],
-   "text": "{concept_how}（{concept_a}）。{material}の{aspect}に、これに当たるものはあるか。"
+   "text": "{concept_how}（{concept_a}）。{material}の{aspect}に、これに当たるものはあるか。",
+   "weight": 0.5
   },
   {
    "id": "question_constrained",
