@@ -48,6 +48,7 @@ export const FINDING_HOURS = 48;
 /** 一覧に出してこの回数選ばれなかった案は取り下げる。 */
 export const MAX_SHOWN = 3;
 
+const MAX_IDEAS = 200;
 const STATE_KEY = 'ideaman.state.v1';
 
 export const POLISH_SYSTEM = `あなたはアイデアの種を短い日本語に整える編集者です。ユーザーの質問に答えるアシスタントではありません。
@@ -329,14 +330,18 @@ export class Ideas {
     return this.choose(first.idea.id);
   }
 
+  #freshFindings(s: State): State['findings'] {
+    // 古い話は使わない。新しい話、使った回数の少ない話を先に。
+    const fresh = this.#now().getTime() - FINDING_HOURS * 3_600_000;
+    return s.findings
+      .filter((f) => (f.at ?? 0) >= fresh || f.at === undefined)
+      .sort((a, b) => a.used - b.used || (b.at ?? 0) - (a.at ?? 0));
+  }
+
   /** 案を 1 本作る（ストックに入れる前）。何本か作って選び、AI があれば整える。 */
   async #compose(s: State): Promise<Idea> {
     const weights = this.#weights(s);
-    // 古い話は使わない。新しい話、使った回数の少ない話を先に。
-    const fresh = this.#now().getTime() - FINDING_HOURS * 3_600_000;
-    const findings = s.findings
-      .filter((f) => (f.at ?? 0) >= fresh || f.at === undefined)
-      .sort((a, b) => a.used - b.used || (b.at ?? 0) - (a.at ?? 0));
+    const findings = this.#freshFindings(s);
     const recent = new Set(s.recent);
     let best: { seed: Seed; score: number } | undefined;
     for (let i = 0; i < DRAFTS; i++) {
@@ -354,16 +359,7 @@ export class Ideas {
     const polished = await this.#polish(seed, plain, finding?.summary);
     if (polished && usablePolish(polished, plain)) [text, source] = [polished.trim(), 'ai'];
 
-    s.counter += 1;
-    const id = `i${s.counter}`;
-    s.recent = [signature(seed), ...s.recent].slice(0, RECENT);
-    s.ideas[id] = { terms: seed.terms, score: 0 };
-    const ids = Object.keys(s.ideas);
-    if (ids.length > 200) for (const old of ids.slice(0, ids.length - 200)) delete s.ideas[old];
-    if (seed.slots.finding) {
-      const used = s.findings.find((f) => f.title === seed.slots.finding);
-      if (used) used.used += 1;
-    }
+    const id = this.#rememberIdea(s, seed);
 
     const about = aboutOf(seed, s.theme);
     const reference = seed.slots.mechanism_source || seed.slots.finding_url || '';
@@ -380,6 +376,20 @@ export class Ideas {
     };
   }
 
+  #rememberIdea(s: State, seed: Seed): string {
+    s.counter += 1;
+    const id = `i${s.counter}`;
+    s.recent = [signature(seed), ...s.recent].slice(0, RECENT);
+    s.ideas[id] = { terms: seed.terms, score: 0 };
+    const ids = Object.keys(s.ideas);
+    if (ids.length > MAX_IDEAS) for (const old of ids.slice(0, ids.length - MAX_IDEAS)) delete s.ideas[old];
+    if (seed.slots.finding) {
+      const used = s.findings.find((f) => f.title === seed.slots.finding);
+      if (used) used.used += 1;
+    }
+    return id;
+  }
+
   /**
    * その場でローカル LLM に考えさせる（`think.ts`）。材料と取ってきた話を
    * アプリが渡し、LLM は「案／根拠／最初の一手」を書き、アプリが検品して選ぶ。
@@ -393,19 +403,12 @@ export class Ideas {
       complete: this.#complete,
       theme: s.theme,
       materials: s.materials,
-      findings: s.findings,
+      findings: this.#freshFindings(s),
       weights: this.#weights(s),
       drafts: opts.drafts,
     });
     const seed = thought.chosen.seed;
-    s.counter += 1;
-    const id = `i${s.counter}`;
-    s.recent = [signature(seed), ...s.recent].slice(0, RECENT);
-    s.ideas[id] = { terms: seed.terms, score: 0 };
-    if (seed.slots.finding) {
-      const used = s.findings.find((f) => f.title === seed.slots.finding);
-      if (used) used.used += 1;
-    }
+    const id = this.#rememberIdea(s, seed);
     this.#save(s);
     const about = aboutOf(seed, s.theme);
     const reference = seed.slots.mechanism_source || seed.slots.finding_url || '';

@@ -27,6 +27,19 @@ jobs:
           # コミットメッセージからも材料を集めるので、履歴が要る。
           fetch-depth: 0
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      - name: TypeScript拡張の型とテスト
+        working-directory: extension
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
       - uses: actions/setup-python@v5
         with:
           # 宣言している下限。ここで通れば新しい版でも通る（新しい構文を

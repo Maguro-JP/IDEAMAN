@@ -318,3 +318,24 @@ def test_vendor_can_ship_the_lexicon_as_json_or_drop_words(tmp_path):
     assert done.returncode == 0, done.stderr
     text = (tool / "vendor" / "idea_kit" / "lexicon.json").read_text(encoding="utf-8")
     assert "地図" not in text and "印" not in text
+
+
+def test_think_does_not_use_findings_older_than_48_hours():
+    now = 50 * 3600
+    prompts = []
+
+    def complete(_system, prompt):
+        prompts.append(prompt)
+        return None
+
+    ideas = Ideas(complete=complete, now=lambda: now)
+    ideas.set_theme("予約", ["通知"])
+    stale = "通知の古い調査で分かった配信先の選び方"
+    boundary = "通知の新しい調査で分かった配信回数の決め方"
+    assert ideas.add_findings([{"title": stale}]) == 1
+    now += 1
+    assert ideas.add_findings([{"title": boundary}]) == 1
+    now += 48 * 3600
+    ideas.think(drafts=5)
+    assert any(boundary in prompt for prompt in prompts)
+    assert not any(stale in prompt for prompt in prompts)

@@ -368,14 +368,17 @@ class Ideas:
         self.fill()
         return self.choose(self._load()["stock"][0]["idea"]["id"])
 
-    def _compose(self, s: dict[str, Any]) -> dict[str, Any]:
-        """案を 1 本作る（ストックに入れる前）。何本か作って選び、AI があれば整える。"""
-        weights = self._weights(s)
+    def _fresh_findings(self, s: dict[str, Any]) -> list[dict]:
         fresh = self._now() - FINDING_HOURS * 3600
-        findings = sorted(
+        return sorted(
             (f for f in s["findings"] if f.get("at", fresh) >= fresh),
             key=lambda f: (f["used"], -f.get("at", 0)),
         )
+
+    def _compose(self, s: dict[str, Any]) -> dict[str, Any]:
+        """案を 1 本作る（ストックに入れる前）。何本か作って選び、AI があれば整える。"""
+        weights = self._weights(s)
+        findings = self._fresh_findings(s)
         recent = set(s["recent"])
         best = None
         for _ in range(DRAFTS):
@@ -400,7 +403,8 @@ class Ideas:
             s = self._load()
             t = thinking.think(
                 self.complete, theme=s["theme"], materials=s["materials"],
-                findings=[(f["material"], f["title"], f.get("url", ""), f.get("summary", "")) for f in s["findings"]],
+                findings=[(f["material"], f["title"], f.get("url", ""), f.get("summary", ""))
+                          for f in self._fresh_findings(s)],
                 weights=self._weights(s), drafts=drafts, lexicon=lexicon(),
             )
             idea = self._record(s, t.chosen.seed, t.text, "ai" if t.source == "thought" else "engine",
