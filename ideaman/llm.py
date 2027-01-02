@@ -25,6 +25,9 @@ from __future__ import annotations
 import inspect
 import logging
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from . import api_llm, local_llm, runner
 
@@ -84,7 +87,12 @@ def provider() -> str:
 
     知らない値は既定と同じにする。
     """
-    if _ONLY is not None and _ONLY in BACKENDS:
+    scoped = _SCOPED.get()
+    if scoped is not None and scoped != CONFIGURED:
+        # 考えている途中で持ち主が閉じたら、そこで止める。ほかの AI に回すと、
+        # 持ち主の違う AI に材料が送られる。
+        return scoped if scoped in BACKENDS else "off"
+    if scoped != CONFIGURED and _ONLY is not None and _ONLY in BACKENDS:
         return _ONLY
     raw = os.environ.get("IDEAMAN_LLM", "auto").strip().lower()
     if raw in ("auto", "local", "api", "anthropic", "off"):
@@ -207,6 +215,12 @@ def register(name: str, *, available, complete) -> None:
 #: 組み込み先が自分の AI を渡したとき、その名前。これがある間は、ほかの AI を見ない。
 _ONLY: str | None = None
 
+#: `scoped` に渡すと、`use_only` を見ずに、設定（環境変数）で選ぶ。
+CONFIGURED = ""
+
+#: いまの呼び出しの間だけ使う AI の名前（`scoped`）。`_ONLY` より優先する。
+_SCOPED: ContextVar[str | None] = ContextVar("ideaman_llm_scoped", default=None)
+
 
 def use_only(name: str | None) -> None:
     """登録した AI だけを使う（None で元に戻す）。
@@ -217,6 +231,26 @@ def use_only(name: str | None) -> None:
     """
     global _ONLY
     _ONLY = name
+
+
+def only() -> str | None:
+    """`use_only` で選ばれている AI の名前。選ばれていなければ None。"""
+    return _ONLY
+
+
+@contextmanager
+def scoped(name: str | None) -> Iterator[None]:
+    """この中の呼び出しだけ、登録した AI を使う（None なら何も変えない）。
+
+    `Ideaman` を 2 つ持つ道具では、`use_only` だけだと最後に作ったほうの AI が
+    両方に使われる。呼び出しごとに、持ち主の AI を指す。
+    """
+    token = _SCOPED.set(name) if name is not None else None
+    try:
+        yield
+    finally:
+        if token is not None:
+            _SCOPED.reset(token)
 
 
 def unregister(name: str) -> None:
@@ -273,7 +307,12 @@ def complete(
         kwargs: dict = {"max_tokens": max_tokens, "thinking": thinking}
         if timeout is not None and _accepts_timeout(backend["complete"]):
             kwargs["timeout"] = timeout
-        text = backend["complete"](system, prompt, **kwargs)
+        try:
+            text = backend["complete"](system, prompt, **kwargs)
+        except Exception:
+            # 1 つの AI が落ちても、窓口ごと落とさない。次の AI を試す。
+            log.warning("AI の窓口 %s が落ちました。次を試します", name, exc_info=True)
+            continue
         if text is not None:
             return text
     return None

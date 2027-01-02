@@ -57,6 +57,10 @@ class Term:
     #: 概念と制約は、選ばれると側面の候補をここに絞る。試し方と変え方は、
     #: 決まった側面をここに含むものだけが引かれる。
     aspects: tuple[str, ...] = ()
+    #: `aspects` でだけ使う。外の話の題にあれば、この側面の話だと読む語。
+    cues: tuple[str, ...] = ()
+    #: `aspects` でだけ使う。材料が人のときにも使える側面か。
+    people: bool = False
 
 
 @dataclass(frozen=True)
@@ -82,6 +86,15 @@ class Lexicon:
     pools: dict[str, tuple[Term, ...]]
     moods: tuple[str, ...]
     templates: tuple[Template, ...] = field(default=())
+    #: 材料が人だと見る語尾と、語尾が同じでも人ではない語。
+    people_endings: tuple[str, ...] = ()
+    people_except: tuple[str, ...] = ()
+
+    def is_people(self, material: str) -> bool:
+        """材料が人を指す語か。"""
+        return material.endswith(self.people_endings) and not material.endswith(
+            self.people_except
+        )
 
     def pool(self, name: str) -> tuple[Term, ...]:
         return self.pools[name]
@@ -170,6 +183,8 @@ def _load_terms(raw: list[dict]) -> tuple[Term, ...]:
             kind=item.get("kind", "noun"),
             how=str(item.get("how") or "").strip().rstrip("。"),
             aspects=tuple(item.get("aspects") or ()),
+            cues=tuple(str(c) for c in item.get("cues") or ()),
+            people=bool(item.get("people", False)),
         )
         for item in raw
     )
@@ -205,7 +220,10 @@ def load_lexicon(
     if not templates:
         raise ValueError(f"テンプレートが空です: {templates_path}")
 
+    people = raw.get("people") or {}
     return Lexicon(
+        people_endings=tuple(people.get("endings") or ()),
+        people_except=tuple(people.get("except") or ()),
         pools=pools,
         moods=tuple(raw.get("moods") or ("静穏",)),
         templates=templates,

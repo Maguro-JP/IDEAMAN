@@ -29,6 +29,7 @@ def build() -> dict:
             name: [{"kind": "noun", **row} for row in rows] for name, rows in pools.items()
         },
         "moods": data["moods"],
+        "people": data["people"],
         # 外の話は本体の保管庫にしか無いので、それを使う型は配らない。
         "templates": [t for t in data["templates"] if "finding" not in t["needs"]],
         "mechanisms": mechanisms,

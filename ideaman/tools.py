@@ -237,9 +237,14 @@ def register_theme(
         JSON 文字列。`{"id": int, "name": str, "materials": [...]}`。
         `scan_path` を使った場合は `harvested` に自動で採った語が入る。
     """
-    theme = store.add_theme(name, note)
-    store.add_materials(theme.id, materials or ())
-    harvested: list[str] = []
+    # 文字列のまま渡されると 1 文字ずつに割れ、全部が材料の検査で落ちて、
+    # 材料 0 件のまま成功したように返る。
+    materials = materials if materials is not None else []
+    if not isinstance(materials, (list, tuple)) or not all(isinstance(m, str) for m in materials):
+        return json.dumps(
+            {"error": '材料は並びで渡してください（例: ["通知", "予約枠"]）。'}, ensure_ascii=False
+        )
+    found = []
     if scan_path:
         from pathlib import Path
 
@@ -250,7 +255,11 @@ def register_theme(
             found = run_harvest(Path(scan_path))
         except (NotADirectoryError, OSError) as exc:
             return json.dumps({"error": str(exc)}, ensure_ascii=False)
-        harvested = [c.term for c in found]
+    # 読めると分かってから登録する。先に登録すると、失敗と返したのにテーマが残る。
+    theme = store.add_theme(name, note)
+    store.add_materials(theme.id, materials or ())
+    harvested = [c.term for c in found]
+    if harvested:
         store.add_materials(theme.id, harvested, weights=initial_weights(found))
     return json.dumps(
         {
@@ -309,7 +318,8 @@ def stock_status(store: Store) -> str:
             "mode": state.mode,
             "chain_length": state.chain_length,
             "dormant_terms": health.dormant_now,
-            "total": health.total,
+            # `health.total` は測った直近の件数で、200 で頭打ちになる。
+            "total": store.idea_count(),
             "themes": len(store.themes(active_only=True)),
         },
         ensure_ascii=False,

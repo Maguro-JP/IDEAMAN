@@ -122,7 +122,10 @@ def first(*connectors: Complete | None) -> Complete | None:
 
     def call(system: str, prompt: str) -> str | None:
         for c in chain:
-            text = c(system, prompt)
+            try:
+                text = c(system, prompt)
+            except Exception:
+                continue  # 次の口へ（TypeScript 版と同じ）
             if text:
                 return text
         return None

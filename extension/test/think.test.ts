@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { DEFAULT_LEXICON, Ideas, inspect, parseExpansion, think } from '../src/index.ts';
+import { combine, DEFAULT_LEXICON, Ideas, inspect, parseExpansion, signature, think } from '../src/index.ts';
 import type { Complete } from '../src/index.ts';
 
 /** 小さいローカル LLM のふり。頼まれた形を見て答える。 */
@@ -11,7 +11,7 @@ function fakeLocal(opts: { broken?: number; pick?: string } = {}): Complete & { 
   const fn = (async (_system: string, prompt: string) => {
     prompts.push(prompt);
     if (prompt.includes('番号だけ')) return opts.pick ?? '2';
-    if (prompt.includes('直した案')) return '弱いところ: 続かない\n直した案: 通知を一日一回にまとめ、まとめた件数を件名に出す。';
+    if (prompt.includes('直した案')) return '弱いところ: 続かない\n直した案: 通知を一日一回にまとめ、まとめた件数を件名に出す。\n根拠: 件数が分かれば開かずに済む\n最初の一手: 昨日の通知の件数を 1 日ぶん数える';
     n++;
     if (opts.broken && n <= opts.broken) return 'えーと、いい案ですね。';
     const m = prompt.match(/「(.+?)」についての/);
@@ -101,4 +101,57 @@ test('つなぎ方: ローカルを先に試し、答えが無いときだけサ
   assert.equal(await first(local(() => '手元の答え'), server)?.('s', 'p'), '手元の答え');
   assert.deepEqual(asked, []);
   assert.equal(first(undefined, null), undefined);
+});
+
+test('外の話の側面は題から読み、読めない話は問いにだけ使う', () => {
+  const seen = new Set<string>();
+  for (let seed = 0; seed < 3000; seed++) {
+    const s = combine({ lexicon: DEFAULT_LEXICON, materials: ['通知'], seed, findings: [{ material: '通知', title: '通信障害で通知が届かない' }] });
+    if (!s.slots.finding) continue;
+    seen.add(s.templateId);
+    assert.equal(s.slots.aspect, '失敗したときの挙動');
+  }
+  assert.deepEqual([...seen].sort(), ['news_borrow', 'news_link', 'news_move']);
+  for (let seed = 0; seed < 1000; seed++) {
+    const s = combine({ lexicon: DEFAULT_LEXICON, materials: ['通知'], seed, findings: [{ material: '通知', title: '通知のある暮らし' }] });
+    if (s.slots.finding) assert.equal(s.templateId, 'news_link');
+  }
+});
+
+test('材料が人のときは、人に使える側面だけにする', () => {
+  const fits = new Set((DEFAULT_LEXICON.pools.aspects ?? []).filter((t) => t.people).map((t) => t.term));
+  assert.ok(fits.size > 0);
+  for (let seed = 0; seed < 1500; seed++) {
+    const { slots } = combine({ lexicon: DEFAULT_LEXICON, materials: ['参加者'], seed });
+    for (const k of ['aspect', 'aspect_q', 'mechanism_aspect']) if (slots[k]) assert.ok(fits.has(slots[k] as string), JSON.stringify(slots));
+  }
+});
+
+test('直した案には、根拠と最初の一手もそろえる。欠けていたら直す前のまま', async () => {
+  const t = await think({ ...BASE, complete: fakeLocal(), drafts: 2, seed: 1 });
+  assert.ok(t.text.includes('件名') && t.why === '件数が分かれば開かずに済む' && t.firstStep?.includes('昨日'));
+  const llm = fakeLocal();
+  const half: Complete = async (system, prompt) => {
+    const reply = (await llm(system, prompt)) as string;
+    return prompt.includes('直した案') ? reply.split('\n').slice(0, 2).join('\n') : reply;
+  };
+  const u = await think({ ...BASE, complete: half, drafts: 2, seed: 1 });
+  assert.ok(!u.text.includes('件名') && u.why?.includes('解約が減った'));
+});
+
+test('材料に入っている側面を重ねない。話が違えば別の案。空の欄を次の行で埋めない', () => {
+  const signs = ['レジのシステム障害で現金のみ', 'レジの不具合で二重決済'].map((title) => {
+    const out = new Set<string>();
+    for (let seed = 0; seed < 600; seed++) {
+      const s = combine({ lexicon: DEFAULT_LEXICON, materials: ['レジ'], seed, findings: [{ material: 'レジ', title }] });
+      if (s.slots.finding) out.add(signature(s));
+    }
+    return out;
+  });
+  assert.ok(signs[0]!.size > 0 && [...signs[0]!].every((x) => !signs[1]!.has(x)));
+  for (let seed = 0; seed < 1500; seed++) {
+    const { slots } = combine({ lexicon: DEFAULT_LEXICON, materials: ['待ち時間'], seed });
+    assert.ok(slots.aspect !== '待ち時間' && slots.mechanism_aspect !== '待ち時間', JSON.stringify(slots));
+  }
+  assert.equal(parseExpansion('案: x\n根拠:\n最初の一手: y'), null);
 });

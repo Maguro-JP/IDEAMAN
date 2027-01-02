@@ -97,11 +97,19 @@ class IdeaSeed:
         テンプレートと、発想を担う語の集合だけで決まる。語順やシードは
         含めない（「星座と手紙」と「手紙と星座」は同じ発想）。
         """
+        # 外の話は、話が違えば別の発想。側面を題から読むので、話を入れないと
+        # 「レジの障害の話」を 1 回使っただけで、次の障害の話が既出になる。
+        finding = self.slots.get("finding")
         terms = sorted(
-            f"{pool}:{term}"
+            # 仕組みは、同じ名前でも説明が違えば別の発想。
+            f"{pool}:{term}:{self.slots.get('mechanism_how', '')}"
+            if pool == "mechanisms"
+            else f"{pool}:{term}"
             for pool, term in self.terms
             if pool not in self.SIGNATURE_IGNORED_POOLS
         )
+        if finding:
+            terms.append(f"findings:{finding}")
         return f"{self.template_id}|" + "|".join(terms)
 
 
@@ -186,6 +194,36 @@ def _speaks_to(terms: tuple[Term, ...], allowed: set[str]) -> tuple[Term, ...]:
     return kept or terms
 
 
+def _repeats(aspect: str, material: str) -> bool:
+    """材料の隣に置くと同じ語が続く側面か（「病院の待ち時間の待ち時間」
+    「記録の記録の残り方」）。"""
+    return bool(aspect and material) and (aspect in material or material in aspect)
+
+
+def read_aspects(lexicon: Lexicon, finding: Sequence[str]) -> set[str]:
+    """外の話 `(材料, 題, 場所[, 要約])` が、どの側面の話かを読む。読めなければ空。
+
+    題を先に見て、読めないときだけ要約を見る（要約は長いぶん、関係の無い語も
+    当たる）。材料の語は外してから見る。材料が「値上げ」なら、その語が題に
+    あるのは当たり前で、お金の話だという手がかりにはならない。材料と同じ語の
+    入った側面も読まない（`_repeats`）。
+    """
+    material, title = finding[0], finding[1]
+    people = lexicon.is_people(material)
+    for text in (title, *finding[3:4]):
+        rest = (text or "").replace(material, " ")
+        hit = {
+            t.term
+            for t in lexicon.pool("aspects")
+            if (t.people or not people)
+            and not _repeats(t.term, material)
+            and any(c in rest for c in t.cues)
+        }
+        if hit:
+            return hit
+    return set()
+
+
 def _without(terms: tuple[Term, ...], avoid: set[str]) -> tuple[Term, ...]:
     """すでに使った語を候補から外す。
 
@@ -266,7 +304,7 @@ def combine(
     inherit_count: int = 0,
     materials: Sequence[str] = (),
     mood: str | None = None,
-    findings: Sequence[tuple[str, str, str]] = (),
+    findings: Sequence[Sequence[str]] = (),
 ) -> IdeaSeed:
     """語彙を衝突させて `IdeaSeed` を1つ作る。
 
@@ -283,7 +321,7 @@ def combine(
             **これが有益さの源**。汎用の概念だけを衝突させても宙に浮いた
             警句にしかならないので、片方をユーザー自身の語にする。
             空のときは material を使わないテンプレートに限定される。
-        findings: 外から持ち帰った話。`(材料, 題, 場所)` の並び。**その材料に
+        findings: 外から持ち帰った話。`(材料, 題, 場所[, 要約])` の並び。**その材料に
             触れている話だけ**が入っている前提で、話を引いたら材料もそれに
             合わせる（関係の無い話を当てない）。空なら、話を使う型は選ばれない。
         mood: この思考の気分。**連鎖に属する**もので、呼び出し側（`service`）が
@@ -319,17 +357,55 @@ def combine(
         ]
     # 話は、材料に結び付いたものしか使えない。
     findings = [f for f in findings if f[0] in materials]
+    # 連想のときは、親の材料の話だけにする。ほかの材料の話を引くと、親と 1 語も
+    # 共有しない子になる（連鎖が名ばかりになる）。
+    subject = {t for p, t in inherit if p == "materials"} if inherit_count > 0 else set()
+    if subject:
+        findings = [f for f in findings if f[0] in subject]
     if not findings:
         candidates = [t for t in candidates if "finding" not in t.needs] or [
             t for t in lexicon.templates if "finding" not in t.needs
         ]
+    # どの側面の話かを読める話と、読めない話に分ける。読めない話に乱数の側面を
+    # 当てて「変える」と言い切ると、話と案がつながらない（「障害で通知が届かない」
+    # に「見た目」が付く）。読めない話しか無いときは、問いの型だけにする。
+    readable = [f for f in findings if read_aspects(lexicon, f)]
+
+    def weigh(t: Template) -> float:
+        # 読める話が少ないほど、話で言い切る型を選びにくくする。重みが同じままだと、
+        # 読める話が 1 件しか無いときに、使い古した同じ話が続く。
+        if "finding" in t.needs and t.tone != "question":
+            return t.weight * len(readable) / len(findings)
+        return t.weight
+
+    if findings and not readable:
+        candidates = [
+            t for t in candidates if "finding" not in t.needs or t.tone == "question"
+        ] or candidates
+    weighed = [weigh(t) for t in candidates]
     template: Template = rng.choices(
-        candidates, weights=[t.weight for t in candidates], k=1
+        candidates, weights=weighed if any(weighed) else None, k=1
     )[0]
+    finding: Sequence[str] | None = None
+    if "finding" in template.needs:
+        # 先頭ほどまだ使っていない話なので、前のほうから引く。
+        # 問いの型は読めない話も運ぶ（新しい話を黙って捨てない）。
+        usable = findings if template.tone == "question" else readable or findings
+        finding = usable[min(rng.randrange(len(usable)), rng.randrange(len(usable)))]
 
     usable_pools = {
         SLOT_TO_POOL[slot] for slot in template.needs if slot in SLOT_TO_POOL
     }
+    # この型に入らない側面（名詞句の所に疑問節など）は、引き継ぐ語に数えない。
+    # 選んだあとで捨てると、親と 1 語も共有しない子になる。
+    shaped = {
+        t.term
+        for s in template.needs
+        if s in ASPECT_SLOTS
+        for t in _pool_for_slot(lexicon, s, "aspects")
+        if not template.aspects or t.term in template.aspects
+    }
+    inherit = [(p, t) for p, t in inherit if p != "aspects" or t in shaped]
     carried = _pick_inherited(rng, inherit, inherit_count, usable_pools)
     slots: dict[str, str] = {}
     used: list[tuple[str, str]] = []
@@ -348,19 +424,29 @@ def combine(
     # あとの抽選から除外できる。これをしないと「通知と通知は、例外の扱いだけ
     # 見れば同じではないか」「待ち時間を作り直すとしたら、待ち時間はどうなるか」
     # が出る（3000件中32件で実際に出ていた）。
-    if "finding" in template.needs:
-        # 話を先に決め、材料はその話が触れている語にする。先頭ほど
-        # まだ使っていない話なので、前のほうから引く。
-        at = min(rng.randrange(len(findings)), rng.randrange(len(findings)))
-        material, title, url = findings[at]
+    about: set[str] = set()
+    for_people = {t.term for t in lexicon.pool("aspects") if t.people}
+    if finding is not None:
+        # 材料は、その話が触れている語にする。
+        material, title, url = finding[:3]
+        about = read_aspects(lexicon, finding)
         slots["finding"] = title
         slots["finding_url"] = url
         slots["material"] = material
         used.append(("materials", material))
     elif "material" in template.needs:
         kept = take_carried("materials")
+        # 側面だけを引き継いだときは、その側面が使える材料から引く。
+        fits = [
+            m
+            for m in materials
+            if all(
+                not _repeats(a, m) and (a in for_people or not lexicon.is_people(m))
+                for a in carried.get("aspects", ())
+            )
+        ]
         chosen = kept or _weighted_choice(
-            rng, tuple(Term(term=m) for m in materials), weights
+            rng, tuple(Term(term=m) for m in fits or materials), weights
         ).term
         slots["material"] = chosen
         used.append(("materials", chosen))
@@ -369,14 +455,19 @@ def combine(
     # 側面は、ほかの語が決まったあとに引く。それまでは「使ってよい側面」の
     # 集合を持ち回り、概念や制約が選ばれるたびに、その語が効く側面へ狭める。
     aspect_slot = next((s for s in template.needs if s in ASPECT_SLOTS), None)
+    people = lexicon.is_people(slots.get("material", ""))
     allowed: set[str] = set()
     carried_aspect: str | None = None
     if aspect_slot:
         allowed = {
             t.term
             for t in _without(_pool_for_slot(lexicon, aspect_slot, "aspects"), avoid)
-            if not template.aspects or t.term in template.aspects
+            if (not template.aspects or t.term in template.aspects)
+            and not _repeats(t.term, slots.get("material", ""))
         }
+        if people:
+            allowed = allowed & for_people or allowed
+        allowed = allowed & about or allowed
         # 引き継いだ側面があれば、それを先に決める（連鎖は主題を掘るもの）。
         kept = take_carried("aspects")
         if kept in allowed:
@@ -463,6 +554,13 @@ def combine(
         whole = _without(_pool_for_slot(lexicon, slot, pool_name), avoid)
         if slot == aspect_slot:
             whole = tuple(t for t in whole if t.term in allowed) or whole
+        elif slot == "mechanism":
+            whole = tuple(
+                t
+                for t in whole
+                if (not people or t.aspect in for_people)
+                and not _repeats(t.aspect, slots.get("material", ""))
+            ) or whole
         elif allowed:
             whole = _speaks_to(whole, allowed)
         pool = _filter_by_domain(whole, domain)
@@ -472,24 +570,28 @@ def combine(
             # 疑問節が来た等）、または決まった側面に合わない。引き継ぎを
             # 諦めて引き直す。
             kept = None
-        term_text = kept or _weighted_choice(rng, pool, weights).term
+        # 引いた語そのものを持っておく。仕組みは同じ名前で説明の違うものがあり、
+        # 名前から引き直すと、いつも先頭の説明になる（後ろは一度も出なかった）。
+        picked = _weighted_choice(
+            rng, tuple(t for t in whole if t.term == kept) if kept else pool, weights
+        )
+        term_text = picked.term
         if slot == aspect_slot:
             allowed = {term_text}
         elif slot == "constraint":
-            narrow(next((t for t in whole if t.term == term_text), None))
+            narrow(picked)
         slots[slot] = term_text
         used.append((pool_name, term_text))
         if slot == "mechanism":
             # 語（何の）だけでなく、一文（どうしているか）と出典を運ぶ。
             # 出典は文には出さないが、種に残す——刺さったとき辿れるように。
-            chosen_term = next(t for t in whole if t.term == term_text)
-            slots["mechanism_how"] = chosen_term.how
-            slots["mechanism_source"] = chosen_term.source
+            slots["mechanism_how"] = picked.how
+            slots["mechanism_source"] = picked.source
             # どの側面の話かを名指しする。的を言わない型は読み手に全部の
             # 仕事を投げる（CLAUDE.md「弱い型には側面がない」）。
-            slots["mechanism_aspect"] = chosen_term.aspect
+            slots["mechanism_aspect"] = picked.aspect
             # 試し方も、その側面に合うものから引く。
-            allowed = {chosen_term.aspect} if chosen_term.aspect else set()
+            allowed = {picked.aspect} if picked.aspect else set()
 
     return IdeaSeed(
         template_id=template.id,

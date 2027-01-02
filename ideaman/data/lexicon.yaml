@@ -37,7 +37,7 @@ concepts:
   - {term: 議事録, domains: [language, memory], how: 話した順ではなく、決まったことと次にやる人だけを残す, aspects: [記録の残り方, 終わり方, 順番]}
   - {term: しおり, domains: [memory, structure], how: やめた所に目印を挟み、次はそこから始める, aspects: [終わり方, 入り口, 初期状態]}
   - {term: 火災報知器, domains: [system, communication], how: ふだんは黙り、危ない値を超えたときだけ全員に鳴らす, aspects: [頻度, 境界, 例外の扱い]}
-  - {term: 待合室, domains: [space, time], how: 待つ人に、座る場所とすることを用意しておく, aspects: [待ち時間, 一番遅いところ, 見た目]}
+  - {term: 待合室, domains: [space, time], how: 待つ人に、座る場所とすることを用意しておく, aspects: [待ち時間, 一番遅いところ]}
   - {term: 方言, domains: [language, culture], how: 土地ごとの言い方を直さず、その土地ではそのまま通す, aspects: [名前, 例外の扱い, 境界]}
   - {term: 引き出し, domains: [daily, structure], how: 種類ごとに仕切り、開けるまで中身を見せない, aspects: [見た目, 境界, 説明が一番長くなる部分]}
   - {term: 時刻表, domains: [time, structure], how: 来た人に合わせず、決めた時刻に出る, aspects: [頻度, 待ち時間, 順番]}
@@ -71,7 +71,7 @@ concepts:
   - {term: 折り返し地点, domains: [time, structure], how: 終わりを待たずに、半分まで来たことを知らせる, aspects: [終わり方, 単位, 待ち時間]}
   - {term: 常連, domains: [social, daily], how: 毎回聞かずに、いつものものを黙って出す, aspects: [手数, 一番よく使う部分, 初期状態]}
   - {term: 見出し, domains: [information, language], how: 一番言いたいことを、先を読まない人にも分かる一行で出す, aspects: [説明が一番長くなる部分, 見た目, 順番]}
-  - {term: 下足札, domains: [physical, identity], how: 預かった物と同じ番号の札を渡し、札と引き換えに返す, aspects: [記録の残り方, 境界, 入り口]}
+  - {term: 下足札, domains: [physical, identity], how: 預かった物と同じ番号の札を渡し、札と引き換えに返す, aspects: [記録の残り方, 入り口]}
   - {term: 番号札, domains: [system, social], how: 並ばせずに番号だけ渡し、呼ぶまで好きに過ごしてもらう, aspects: [待ち時間, 順番, 入り口]}
   - {term: 下書き, domains: [creation, structure], how: 人に見せない場所で、間違えたまま最後まで書く, aspects: [やり直しのきかない部分, 初期状態, 失敗したときの挙動]}
   - {term: 空き家, domains: [city, memory], how: 使わなくなっても、ときどき窓を開けて風を通す, aspects: [誰も使っていない部分, 誰も見ていない部分, 頻度]}
@@ -85,7 +85,7 @@ concepts:
   - {term: 棚卸し, domains: [economy, time], how: 帳簿を信じずに現物を数え、ずれた分だけを直す, aspects: [記録の残り方, 誰も見ていない部分, 例外の扱い]}
   - {term: 中古品, domains: [economy, memory], how: 傷を隠さず先に書き、その分だけ安くする, aspects: [見た目, 説明が一番長くなる部分, 一番お金がかかっている部分]}
   - {term: 待ち合わせ, domains: [social, space], how: 場所と時刻だけを決め、そこまでの道は任せる, aspects: [手数, 境界, 終わり方]}
-  - {term: 検温, domains: [physical, rule], how: 事情を聞く前に、全員を同じ一つの数字で見る, aspects: [入り口, 単位, 境界]}
+  - {term: 検温, domains: [physical, rule], how: 事情を聞く前に、全員を同じ一つの数字で見る, aspects: [入り口, 単位]}
   - {term: 敬語, domains: [language, social], how: 同じ用件でも、相手との距離で言い方だけを変える, aspects: [名前, 見た目, 例外の扱い]}
 
 operations:
@@ -138,9 +138,8 @@ constraints:
   - {term: 一日一回しか使えない形で, domains: [time, rule], aspects: [頻度, 待ち時間, 単位]}
   - {term: 見知らぬ人と一緒に使う前提で, domains: [social, trust], aspects: [境界, 入り口, やり直しのきかない部分]}
   - {term: 説明書なしで, domains: [ux, learning], aspects: [入り口, 初期状態, 失敗したときの挙動]}
-  - {term: 三つの部品だけで, domains: [structure], aspects: [一番よく使う部分, 境界, 例外の扱い]}
-  - {term: 元に戻せない形で, domains: [rule, time], aspects: [やり直しのきかない部分, 失敗したときの挙動, 順番]}
-  - {term: 誰にも見られない形で, domains: [trust, identity], aspects: [記録の残り方, 入り口, 失敗したときの挙動]}
+  - {term: 三つの部品だけで, domains: [structure], aspects: [一番よく使う部分, 境界]}
+  - {term: 誰にも見られない形で, domains: [trust, identity], aspects: [記録の残り方, 失敗したときの挙動]}
   - {term: 十年続く前提で, domains: [time], aspects: [名前, 記録の残り方, 一番お金がかかっている部分]}
   - {term: 子どもにも分かる形で, domains: [learning, language], aspects: [名前, 見た目, 失敗したときの挙動]}
   - {term: 手放すことを前提に, domains: [economy, emotion], aspects: [終わり方, 記録の残り方, 誰も使っていない部分]}
@@ -168,6 +167,11 @@ provocations:
   - {term: 静かにやる方法はあるか, domains: [sound, social]}
   - {term: 一番安い版はどんな形か, domains: [economy, structure]}
 
+# 材料が人かどうかを、語の終わりで見る。`except` は、終わりが同じでも人ではない語。
+people:
+  endings: [者, 客, 員, 師, 学生, 受講生, 生徒, 先生, 担当, 家族, 友人, 友だち, 友達, 新人, 個人, 本人, 他人, 職人, 外国人, 大人, 常連, 同僚, 上司, 部下, 子ども, 子供, お客さん, お客様, 患者さん, ユーザー, メンバー, スタッフ, リーダー, オーナー, ゲスト, アルバイト]
+  except: [集客, 接客, 誘客, 送客, 前者, 後者, 定員, 増員, 動員, 満員, 減員, 人員, 欠員, 幅員, カードリーダー, コードリーダー, RSSリーダー]
+
 moods:
   - 静穏
   - 挑発
@@ -182,40 +186,45 @@ moods:
 # 「まず何で試すか」が要る。この2つが具体性を担う。
 
 # 対象のどの側面をいじるか。漠然と「Xを変える」ではなく側面を名指しする。
-aspects:
-  # 名詞句。「{aspect}を{操作}」のように動詞の目的語にできる。
-  - {term: 順番, domains: [structure]}
-  - {term: 頻度, domains: [time]}
-  - {term: 入り口, domains: [ux]}
-  - {term: 終わり方, domains: [ux]}
-  - {term: 待ち時間, domains: [time, ux]}
-  - {term: 初期状態, domains: [structure]}
-  - {term: 失敗したときの挙動, domains: [rule]}
-  - {term: 名前, domains: [language]}
-  - {term: 単位, domains: [structure]}
-  - {term: 見た目, domains: [art, ux]}
-  - {term: 手数, domains: [ux]}
-  - {term: 記録の残り方, domains: [memory, information]}
-  - {term: 例外の扱い, domains: [rule]}
-  - {term: 境界, domains: [structure, space]}
-  - {term: 一番よく使う部分, domains: [ux]}
-  - {term: 誰も見ていない部分, domains: [structure]}
-  - {term: 一番お金がかかっている部分, domains: [economy]}
-  - {term: 一番遅いところ, domains: [time]}
-  - {term: やり直しのきかない部分, domains: [rule]}
-  - {term: 説明が一番長くなる部分, domains: [language, ux]}
 
-  - {term: 誰も使っていない部分, domains: [ux]}
+aspects:
+  # cues: 外の話の題にこの語があれば、その話はこの側面の話だと読む。題の語だけで
+  # 決まるものに限る（「障害」は「障害者」にも当たるので、形を絞って書く）。
+  # people: 材料が人（参加者、常連客）のときにも使える側面。「参加者の単位」
+  # 「常連客で何が一番よく壊れるか」は、読んでも何をいじるのか分からない。
+  # 名詞句。「{aspect}を{操作}」のように動詞の目的語にできる。
+  - {term: 順番, domains: [structure], cues: [優先, 先行販売, 先行予約, 先行受付, 先行公開, 順次, 抽選, 先着, 順番]}
+  - {term: 頻度, domains: [time], cues: [毎日の, 毎週, 毎月, 回数, 定期的, 定期便, 定期開催, 24時間営業]}
+  - {term: 入り口, domains: [ux], people: true, cues: [申し込み, 受付開始, 入会金, 入会手続, 入場に, 入場料, 入場制限, 入場規制, 本人確認, 会員登録, 新規登録, 認証]}
+  - {term: 終わり方, domains: [ux], cues: [終了, 廃止, 撤退, 閉店, 閉鎖, 解散, 打ち切り, 最終日]}
+  - {term: 待ち時間, domains: [time, ux], people: true, cues: [行列, 混雑, 遅延, 遅れ, 待ち時間, 延期, 即日, 渋滞]}
+  - {term: 初期状態, domains: [structure], cues: [初期設定, 標準で, デフォルト, 既定で, 自動で有効, 初心者]}
+  - {term: 失敗したときの挙動, domains: [rule], cues: [システム障害, 通信障害, 大規模障害, 障害発生, 不具合, 停止, 誤送信, 誤って, 漏えい, 漏洩, 情報流出, 情報が流出, 情報の流出, データ流出, 復旧, システムエラー, 通信エラー, エラー表示, エラー多発, エラーが発生, エラー発生, でエラー、, 来なくな, 届かな, つながら, 誤配]}
+  - {term: 名前, domains: [language], cues: [改称, 改名, 名称, 呼称, 呼び名, 商標]}
+  - {term: 単位, domains: [structure], cues: [一人用, 一人分, お一人様, まとめ売り, 単位, 個別, 定額, バラ売り, 小分け]}
+  - {term: 見た目, domains: [art, ux], cues: [デザイン, 刷新, リニューアル, 画面表示, 表示方法, 非表示, 配色, 新ロゴ, ロゴを, ロゴマーク, 見た目]}
+  - {term: 手数, domains: [ux], people: true, cues: [自動化, ワンタップ, 省力化, 手間が, 手間を省, 手間を減, 手間いらず, 一括, 効率化, セルフレジ, セルフサービス, セルフ化, 無人]}
+  - {term: 記録の残り方, domains: [memory, information], cues: [履歴, 議事録, 保存期間, 保存先, 自動保存, 保存を, の保存が, 録音, アーカイブ, 改ざん, 記録を残]}
+  - {term: 例外の扱い, domains: [rule], people: true, cues: [例外, 免除, 特例, 対象外, 無断]}
+  - {term: 境界, domains: [structure, space], cues: [制限, 禁止, 規制, 限定, 解禁, 締め出]}
+  - {term: 一番よく使う部分, domains: [ux], cues: [最も使われ, 最多, ランキング, 売れ筋, 利用率]}
+  - {term: 誰も見ていない部分, domains: [structure]}
+  - {term: 一番お金がかかっている部分, domains: [economy], cues: [値上げ, 値下げ, 無料, 有料化, 有料に, 有料会員, 有料プラン, 料金, 手数料, 赤字, コスト削減, コスト増, 費用, 補助金, 請求]}
+  - {term: 一番遅いところ, domains: [time], cues: [高速化, 速度, 時間短縮, 時短]}
+  - {term: やり直しのきかない部分, domains: [rule], cues: [取り消し, 返金, 失効, 解約, 削除]}
+  - {term: 説明が一番長くなる部分, domains: [language, ux], people: true, cues: [分かりにく, わかりにく, 誤解, 説明, 規約, 使い方]}
+
+  - {term: 誰も使っていない部分, domains: [ux], cues: [使われない, 使われず, 利用低迷, 活用できて, 休眠]}
 
   # 疑問節（kind: clause）。「{material}の◯◯」「{material}で◯◯」の形で
   # 埋め込み疑問になる語。**動詞の目的語にはできない**ので、専用の
   # 問いテンプレート（needs に aspect_q）だけが使う。
   # 構造ではなく力関係と経緯を突くので、問いとしては名詞句より強い。
-  - {term: 誰が決めるか, domains: [social, rule], kind: clause}
-  - {term: 誰が得をしているか, domains: [social, economy], kind: clause}
-  - {term: 誰が損をしているか, domains: [social, economy], kind: clause}
+  - {term: 何かを変えるとき誰が決めるか, domains: [social, rule], kind: clause}
+  - {term: 誰が得をしているか, domains: [social, economy], kind: clause, people: true}
+  - {term: 誰が損をしているか, domains: [social, economy], kind: clause, people: true}
   - {term: 何が一番よく壊れるか, domains: [rule], kind: clause}
-  - {term: 何が一番時間を食っているか, domains: [time], kind: clause}
+  - {term: 何が一番時間を食っているか, domains: [time], kind: clause, people: true}
   - {term: なぜ二度手間になっているか, domains: [ux, structure], kind: clause}
   - {term: 何を諦めて今の形になったか, domains: [rule, memory], kind: clause}
 
@@ -251,8 +260,8 @@ probes:
   - {term: 一番長く待った所と、その間に何をしていたかを、1人に聞く, domains: [social], aspects: [待ち時間, 一番遅いところ]}
   - {term: 1か月に1回しか起きないことを3つ書き出す, domains: [rule], aspects: [例外の扱い, 頻度, 誰も見ていない部分]}
   - {term: 逆の順番で1回だけやってみる, domains: [play, structure], aspects: [順番]}
-  - {term: 直近の3件で、最後に決めた人の名前を書き出す, domains: [social], aspects: [誰が決めるか]}
-  - {term: 決めた人に、迷った案を1つだけ聞く, domains: [social], aspects: [誰が決めるか, 何を諦めて今の形になったか]}
+  - {term: 直近の3件で、最後に決めた人の名前を書き出す, domains: [social], aspects: [何かを変えるとき誰が決めるか]}
+  - {term: 決めた人に、迷った案を1つだけ聞く, domains: [social], aspects: [何かを変えるとき誰が決めるか, 何を諦めて今の形になったか]}
   - {term: 明日止めたら最初に文句を言う人を、1人名指しする, domains: [social], aspects: [誰が得をしているか]}
   - {term: 黙って手間をかぶっている人を1人探して、話を聞く, domains: [social], aspects: [誰が損をしているか, なぜ二度手間になっているか]}
   - {term: お金と手間が誰から誰へ動くか、矢印で1枚に描く, domains: [economy, analog], aspects: [誰が得をしているか, 誰が損をしているか]}

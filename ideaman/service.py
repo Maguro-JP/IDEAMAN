@@ -90,7 +90,7 @@ def _draw(
     theme_id = _pick_theme(store, parent)
     materials = store.materials(theme_id) if theme_id is not None else []
     found = store.findings(theme_id) if theme_id is not None else []
-    findings = [(f["material"], f["title"], f["url"]) for f in found]
+    findings = [(f["material"], f["title"], f["url"], f["summary"] or "") for f in found]
 
     duplicates = 0
     idea_seed = None

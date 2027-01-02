@@ -5,4 +5,5 @@
 
 | 題 | 段 | 技術の場所 | 日付 |
 |---|---|---|---|
+| [外の話の題から、効く側面を読む](2027-01-02-aspect-from-headline.md) | 実装 | `ideaman/engine/combinator.py` | 2027-01-02 |
 | [Muse のアイデア機能](2026-11-28-muse.md) | 実装 | `ideaman/store.py` | 2026-11-28 |

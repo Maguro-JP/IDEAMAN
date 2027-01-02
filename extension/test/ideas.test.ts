@@ -92,7 +92,7 @@ test('外の話は材料に触れているものだけ残り、その材料に�
   let used = 0;
   for (let i = 0; i < 200; i++) {
     const idea = await ideas.next();
-    if (idea.templateId !== 'news_link') continue;
+    if (!idea.templateId.startsWith('news_')) continue;
     used++;
     assert.equal(idea.about.material, '通知');
     assert.equal(idea.reference, 'https://example.com/a');
@@ -228,7 +228,7 @@ test('外に出られないときは何も足さず、溜めた話で案を作�
   assert.equal(r.kept, 0);
   assert.equal(r.errors.length, 2);
   let used = 0;
-  for (let i = 0; i < 100; i++) if ((await ideas.next()).templateId === 'news_link') used++;
+  for (let i = 0; i < 100; i++) if ((await ideas.next()).templateId.startsWith('news_')) used++;
   assert.ok(used > 0, '溜めた話が使われなかった');
 });
 
@@ -344,7 +344,7 @@ test('鮮度: 定期的にフィードを読み直し、新しい話が入った
   assert.ok(STALE_HOURS <= 3, '取り下げまでが長すぎる（朝見たら昨日の案になる）');
   now = new Date(now.getTime() + (FINDING_HOURS + 1) * 3_600_000);
   await ideas.fill();
-  for (let i = 0; i < 60; i++) assert.notEqual((await ideas.next()).templateId, 'news_link', '古い話を使った');
+  for (let i = 0; i < 60; i++) assert.ok(!(await ideas.next()).templateId.startsWith('news_'), '古い話を使った');
 });
 
 test('auto: 一定の間で回り、止められる', async () => {

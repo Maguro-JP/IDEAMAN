@@ -6,6 +6,15 @@ import re
 from ideaman import think
 from ideaman.embed import Ideaman
 
+#: 「直す」段の答え。案に合わせて、根拠と最初の一手も書き直してくる。
+REVISED = (
+    "弱いところ: 続かない\n"
+    "直した案: 通知を一日一回にまとめ、件数を件名に出す。\n"
+    "根拠: 件数が分かれば開かずに済む\n"
+    "良くなる点: 開く回数が減る\n"
+    "最初の一手: 昨日の通知の件数を 1 日ぶん数える"
+)
+
 
 class FakeLocal:
     """小さいローカル LLM のふり。頼まれた形を見て答える。"""
@@ -18,7 +27,7 @@ class FakeLocal:
         if "番号だけ" in prompt:
             return self.pick
         if "直した案" in prompt:
-            return "弱いところ: 続かない\n直した案: 通知を一日一回にまとめ、件数を件名に出す。"
+            return REVISED
         self.n += 1
         if self.n <= self.broken:
             return "えーと、いい案ですね。"
@@ -41,7 +50,7 @@ class NoSubjectLocal:
         if "番号だけ" in prompt:
             return "1"
         if "直した案" in prompt:
-            return "弱いところ: 続かない\n直した案: 通知を一日一回にまとめ、件数を件名に出す。"
+            return REVISED
         return (
             "案: 通知を一日一回の便にまとめ、届く時刻を選べるようにする\n"
             "根拠: 外の話でまとめて送ると解約が減った\n"
@@ -114,7 +123,7 @@ def test_ideas_with_all_required_fields_pass_the_gate():
     assert t.source == "thought"
     assert t.subject == "通知の送り方"
     assert t.about == "通知についての案"
-    assert t.improvement == "通知の煩わしさが減り、解約が減る"
+    assert t.improvement == "開く回数が減る"  # 直した案に合わせて書き直した欄
 
 
 def test_required_gate_names_the_missing_field():
@@ -142,3 +151,54 @@ def test_tools_in_python_get_it_through_embed_and_mcp(tmp_path):
         out = plain.think()
         assert out["text"] and out["first_step"] == ""
         assert json.dumps(out, ensure_ascii=False)
+
+
+def test_a_revised_idea_brings_its_own_reason_and_first_step():
+    """案だけ差し替えて、根拠と最初の一手が直す前のまま残らないこと。"""
+    t = think.think(FakeLocal(), materials=["通知"], drafts=2, seed=1)
+    assert t.text == "通知を一日一回にまとめ、件数を件名に出す。"
+    assert t.why == "件数が分かれば開かずに済む"
+    assert t.improvement == "開く回数が減る"
+    assert t.first_step == "昨日の通知の件数を 1 日ぶん数える"
+
+
+def test_a_half_written_revision_is_not_taken():
+    """欄が欠けた直しは取らない。直す前の一式がそろって残る。"""
+    llm = FakeLocal()
+
+    def half(system, prompt):
+        reply = llm(system, prompt)
+        return "\n".join(reply.splitlines()[:2]) if reply == REVISED else reply
+
+    t = think.think(half, materials=["通知"], drafts=2, seed=1)
+    assert "件名" not in t.text and "解約が減った" in t.why and "送信記録" in t.first_step
+
+
+def test_a_reply_that_copies_the_old_idea_first_is_read_right():
+    """元の案を写してから直した案を書く AI でも、直した案のほうを取る。"""
+    llm = FakeLocal()
+
+    def copies(system, prompt):
+        reply = llm(system, prompt)
+        return "案: 通知を一日一回の便にまとめる\n" + reply if reply == REVISED else reply
+
+    t = think.think(copies, materials=["通知"], drafts=2, seed=1)
+    assert t.text == "通知を一日一回にまとめ、件数を件名に出す。"
+
+
+def test_an_empty_field_is_not_filled_with_the_next_line():
+    """空の欄に、次の欄の行を入れない（正しかった根拠が上書きされる）。"""
+    llm = FakeLocal()
+
+    def empty(system, prompt):
+        reply = llm(system, prompt)
+        return reply.replace("件数が分かれば開かずに済む", "") if reply == REVISED else reply
+
+    t = think.think(empty, materials=["通知"], drafts=2, seed=1)
+    assert "件名" not in t.text and "解約が減った" in t.why
+    bold = "**案:** 通知を束ねる\n**根拠:** a\n**最初の一手:** b"
+    assert think.parse_expansion(bold) == ("通知を束ねる", "a", "b")
+    assert think.parse_expansion(bold.replace("通知を束ねる", "")) is None
+    for head in ("", "  ", "- ", "5. ", "**"):
+        assert think.parse_expansion(f"案:\n{head}根拠: a\n最初の一手: b") is None, head
+    assert think.parse_expansion("案:\n通知を束ねる\n根拠: a\n最初の一手: b")[0] == "通知を束ねる"
